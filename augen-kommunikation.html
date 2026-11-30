@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Augen-Kommunikation</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Augen">
+<style>
+:root{--bg:#f3f0e8;--ink:#1c1b18;--tile:#ffffff;--line:#d8d2c5;--acc:#0b6e4f;--hot:#e3f2ea;--mute:#6b675e}
+@media(prefers-color-scheme:dark){:root{--bg:#111311;--ink:#f0efe9;--tile:#1c201d;--line:#333934;--acc:#46c08a;--hot:#163428;--mute:#9aa29c}}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:17px/1.45 system-ui,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+button{font:inherit;cursor:pointer}
+#grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:1.2vmin;height:100vh;height:100dvh;padding:1.2vmin}
+html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+#set input{-webkit-user-select:text;user-select:text}
+.tile{position:relative;background:var(--tile);border:4px solid var(--line);border-radius:2.2vmin;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.2vmin;overflow:hidden;cursor:pointer;transition:border-color .12s,background .12s}
+.tile svg{width:12vmin;height:12vmin;stroke:currentColor;fill:none;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+.tile .lb{font-size:clamp(20px,4.8vmin,60px);font-weight:750;text-align:center;line-height:1.05;padding:0 1.2vmin}
+.tile.look{border-color:var(--acc);background:var(--hot)}
+.tile.scan{border-color:var(--acc);border-width:10px;background:var(--hot)}
+.tile .fill{position:absolute;left:0;bottom:0;height:2vmin;width:0;background:var(--acc)}
+#center{cursor:default;border-style:dashed}
+#prev{width:min(24vmin,80%);aspect-ratio:4/3;border-radius:1.4vmin;background:#000;transform:scaleX(-1)}
+#st{font-size:clamp(14px,2.3vmin,22px);text-align:center;color:var(--mute);padding:0 1vmin}
+#gear{position:absolute;top:.6vmin;right:.6vmin;border:0;background:none;color:var(--mute);padding:12px 16px;font-size:16px;min-height:44px}
+.layer{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:10}
+.layer[hidden]{display:none}
+#start{background:var(--bg)}
+#start h1{font-size:clamp(30px,5vw,48px);line-height:1.05;margin:0 0 12px}
+#start p,#start li{max-width:60ch;margin:6px auto;text-align:left}
+#start ul{padding-left:1.2em;margin:10px auto;max-width:60ch}
+.big{background:var(--acc);color:#fff;border:0;border-radius:14px;padding:16px 34px;font-size:22px;font-weight:700;margin:18px 6px 0}
+.sec{background:none;color:var(--ink);border:2px solid var(--line);border-radius:12px;padding:10px 18px;margin:6px 4px}
+#err{color:#c0392b;font-weight:600;max-width:60ch}
+#cal{background:var(--bg)}
+#dot{position:absolute;width:7vmin;height:7vmin;margin:-3.5vmin 0 0 -3.5vmin;border-radius:50%;background:var(--acc);box-shadow:0 0 0 1.6vmin var(--hot);transition:left .5s,top .5s}
+#dot::after{content:"";position:absolute;inset:38%;border-radius:50%;background:#fff}
+#calmsg{position:absolute;bottom:4vh;left:0;right:0;font-size:clamp(18px,3vmin,30px);color:var(--mute)}
+#ov{background:var(--acc);color:#fff;cursor:pointer}
+#ov svg{width:22vmin;height:22vmin;stroke:#fff;fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+#ovl{font-size:clamp(40px,10vmin,120px);font-weight:800;line-height:1;margin:2vmin 0}
+#ovp{font-size:clamp(22px,4.5vmin,48px);max-width:24ch}
+#ovh{position:absolute;bottom:4vh;font-size:clamp(16px,2.4vmin,22px);opacity:.85}
+#set{position:fixed;top:0;right:0;bottom:0;width:min(460px,100%);background:var(--tile);border-left:2px solid var(--line);overflow:auto;padding:20px 22px 40px;z-index:20;box-shadow:-10px 0 40px rgba(0,0,0,.2)}
+#set[hidden]{display:none}
+#set h2{margin:0 0 4px;font-size:24px}#set h3{margin:22px 0 6px;font-size:17px}
+#set label{display:block;margin:10px 0}
+#set input[type=range]{width:100%}
+#set input[type=text]{width:100%;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);margin-top:3px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.it{border-top:1px solid var(--line);padding:8px 0}
+.small{font-size:14px;color:var(--mute)}
+#log{list-style:none;padding:0;margin:0;font-size:15px}#log li{padding:4px 0;border-bottom:1px solid var(--line)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+</style>
+</head>
+<body>
+<div id="grid"></div>
+<video id="vid" playsinline webkit-playsinline muted autoplay style="position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none"></video>
+
+<div id="start" class="layer">
+  <h1>Augen-Kommunikation</h1>
+  <p>Die Kamera verfolgt, wohin dein Vater schaut. Schaut er etwa 2 Sekunden auf ein Feld, wird es ausgewählt, laut vorgelesen und ein Signalton ertönt.</p>
+  <ul>
+    <li>iPad (quer, in Safari) oder Laptop mit Kamera, Bildschirm auf Augenhöhe, ca. 40–60 cm Abstand.</li>
+    <li>iPad: Lautstärke hoch, Stummschalter aus, und unter Einstellungen → Anzeige → Automatische Sperre „Nie“ wählen.</li>
+    <li>Gesicht gut und gleichmäßig von vorne beleuchtet, kein helles Fenster hinter ihm.</li>
+    <li>Kopf möglichst ruhig, z. B. mit Kissen gestützt.</li>
+    <li>Beim Start ist einmal Internet nötig (Gesichtserkennung wird geladen).</li>
+  </ul>
+  <div class="row" style="justify-content:center">
+    <button class="big" id="go">Kamera starten</button>
+  </div>
+  <p id="err"></p>
+</div>
+
+<div id="cal" class="layer" hidden><div id="dot"></div><div id="calmsg">Bitte auf den grünen Punkt schauen</div></div>
+
+<div id="ov" class="layer" hidden>
+  <div id="ovi"></div><div id="ovl"></div><div id="ovp"></div>
+  <div id="ovh">Antippen oder Leertaste = erledigt</div>
+</div>
+
+<aside id="set" hidden>
+  <div class="row" style="justify-content:space-between"><h2>Einstellungen</h2><button class="sec" id="close">Schließen</button></div>
+  <p class="small">Für Angehörige und Pflege. Tasten: S = Einstellungen, K = neu kalibrieren, P = Pause, Leertaste = Meldung erledigt.</p>
+  <h3>Auswahl-Art</h3>
+  <label><input type="radio" name="mode" value="gaze"> <b>Blick</b>: auf ein Feld schauen und halten</label>
+  <label><input type="radio" name="mode" value="scan"> <b>Durchlauf</b>: Felder leuchten nacheinander auf, Augen lange schließen = auswählen (ohne Kalibrierung, oft zuverlässiger)</label>
+  <h3>Feinabstimmung</h3>
+  <label>Haltezeit Blick: <b id="v_dwell"></b> s<input type="range" id="dwell" min="1" max="5" step="0.5"></label>
+  <label>Empfindlichkeit Blick: <b id="v_thr"></b><input type="range" id="thr" min="0.25" max="0.8" step="0.05"><span class="small">Kleiner = reagiert schon bei kleiner Augenbewegung</span></label>
+  <label>Durchlauf-Tempo: <b id="v_scan"></b> s pro Feld<input type="range" id="scan" min="1" max="6" step="0.5"></label>
+  <label>Augen schließen zum Auswählen: <b id="v_blink"></b> s<input type="range" id="blink" min="0.4" max="2.5" step="0.1"></label>
+  <label>Meldung wiederholen alle: <b id="v_rep"></b><input type="range" id="rep" min="0" max="60" step="5"></label>
+  <label><input type="checkbox" id="sound"> Signalton</label>
+  <label><input type="checkbox" id="voice"> Vorlesen</label>
+  <div class="row"><button class="sec" id="recal">Neu kalibrieren</button><button class="sec" id="pause">Pause</button><button class="sec" id="test">Ton testen</button></div>
+  <h3>Felder (Text auf dem Feld / was vorgelesen wird)</h3>
+  <div id="items"></div>
+  <button class="sec" id="reset">Felder zurücksetzen</button>
+  <h3>Verlauf</h3>
+  <ul id="log"><li class="small">Noch nichts ausgewählt.</li></ul>
+</aside>
+
+<script type="module">
+{
+const $=id=>document.getElementById(id);
+const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+let wl=null;async function wake(){try{if('wakeLock' in navigator&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){wake();if(actx&&actx.resume)actx.resume();if(vid&&vid.srcObject&&vid.paused)vid.play().catch(()=>{})}});
+const IC={
+ turn:'<path d="M6 46h52M10 46V32h44v14M10 38h44"/><path d="M20 24a14 14 0 0 1 24 0"/><path d="M44 15v9h-9"/>',
+ eat:'<circle cx="32" cy="34" r="15"/><path d="M8 12v40M4 12v9a4 4 0 0 0 8 0v-9M56 12c-6 6-6 18 0 20v20"/>',
+ drink:'<path d="M18 10h28l-4 44H22z"/><path d="M20 27h24"/>',
+ cover:'<circle cx="18" cy="24" r="7"/><path d="M6 40c8-6 18 6 26 0s18 6 26 0v12H6z"/>',
+ window:'<rect x="12" y="8" width="40" height="48" rx="2"/><path d="M32 8v48M12 32h40"/>',
+ eye:'<path d="M4 32c8-12 18-18 28-18s20 6 28 18c-8 12-18 18-28 18S12 44 4 32z"/><circle cx="32" cy="32" r="8"/>',
+ tv:'<rect x="6" y="16" width="52" height="34" rx="4"/><path d="M22 58h20M24 5l8 10 8-10"/>',
+ other:'<path d="M22 22a10 10 0 1 1 14 9c-3 2-4 4-4 9"/><circle cx="32" cy="51" r="1.5"/>'
+};
+const ITEMS=[
+ {i:'turn',l:'Umlagern',p:'Bitte umlagern.'},
+ {i:'eat',l:'Essen',p:'Ich möchte essen.'},
+ {i:'drink',l:'Trinken',p:'Ich möchte trinken.'},
+ {i:'cover',l:'Zudecken / Abdecken',p:'Bitte zudecken oder abdecken.'},
+ {i:'window',l:'Fenster auf / zu',p:'Bitte das Fenster auf- oder zumachen.'},
+ {i:'eye',l:'Augen reiben',p:'Bitte meine Augen reiben.'},
+ {i:'tv',l:'Fernseher an / aus',p:'Bitte den Fernseher an- oder ausmachen.'},
+ {i:'other',l:'Etwas anderes',p:'Ich möchte etwas anderes. Bitte frag mich.'}
+];
+const CELLS=[0,1,2,3,5,6,7,8]; // Felder rund um die Mitte; Mitte (4) = Ruhezone
+const DEF={mode:'gaze',dwell:2,thr:0.5,scan:2.5,blink:1,rep:20,sound:true,voice:true,items:ITEMS};
+let S=JSON.parse(JSON.stringify(DEF));
+try{const s=JSON.parse(localStorage.getItem('augenkom')||'null');if(s)S=Object.assign(S,s)}catch(e){}
+if(!Array.isArray(S.items)||S.items.length!==8)S.items=JSON.parse(JSON.stringify(ITEMS));
+const save=()=>{try{localStorage.setItem('augenkom',JSON.stringify(S))}catch(e){}};
+const svg=k=>`<svg viewBox="0 0 64 64" aria-hidden="true">${IC[k]||IC.other}</svg>`;
+
+/* ---------- Raster ---------- */
+const grid=$('grid'),tiles=[];
+for(let c=0;c<9;c++){
+  const d=document.createElement('div');d.className='tile';
+  if(c===4){d.id='center';d.innerHTML='<canvas id="prev" width="160" height="120"></canvas><div id="st">Ruhezone – hier hinschauen, um nichts auszuwählen</div><button id="gear">Einstellungen</button>';}
+  else d.addEventListener('click',()=>{if(running)select(c)});
+  grid.appendChild(d);tiles.push(d);
+}
+function renderTiles(){CELLS.forEach((c,k)=>{const it=S.items[k];tiles[c].innerHTML=svg(it.i)+'<div class="lb"></div><div class="fill"></div>';tiles[c].querySelector('.lb').textContent=it.l;});}
+renderTiles();
+const st=$('st'),setStatus=t=>{st.textContent=t};
+
+/* ---------- Ton & Sprache ---------- */
+let actx=null;
+function beep(){if(!S.sound||!actx)return;const t=actx.currentTime;[[660,0],[880,.22],[660,.44]].forEach(([f,o])=>{const g=actx.createGain(),os=actx.createOscillator();os.frequency.value=f;g.gain.setValueAtTime(0,t+o);g.gain.linearRampToValueAtTime(.35,t+o+.02);g.gain.linearRampToValueAtTime(0,t+o+.2);os.connect(g).connect(actx.destination);os.start(t+o);os.stop(t+o+.22)})}
+function speak(txt){if(!S.voice||!('speechSynthesis' in window))return;try{const busy=speechSynthesis.speaking||speechSynthesis.pending;if(busy)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt);u.lang='de-DE';const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.toLowerCase().startsWith('de'));if(v)u.voice=v;u.rate=.95;busy?setTimeout(()=>speechSynthesis.speak(u),150):speechSynthesis.speak(u)}catch(e){}}
+
+/* ---------- Auswahl-Meldung ---------- */
+let ovOpen=false,repT=null,armed=true;
+function select(c){
+  const k=CELLS.indexOf(c);if(k<0||ovOpen)return;const it=S.items[k];
+  ovOpen=true;$('ovi').innerHTML=svg(it.i);$('ovl').textContent=it.l;$('ovp').textContent=it.p;$('ov').hidden=false;
+  const ring=()=>{beep();setTimeout(()=>speak(it.p),700)};ring();
+  clearInterval(repT);if(S.rep>0)repT=setInterval(ring,S.rep*1000);
+  addLog(it.l);resetDwell();armed=false;
+}
+function dismiss(){if(!ovOpen)return;ovOpen=false;clearInterval(repT);$('ov').hidden=true;try{speechSynthesis.cancel()}catch(e){}blinkFired=true;scanT=performance.now();}
+$('ov').addEventListener('click',dismiss);
+const logEl=$('log'),hist=[];
+function addLog(l){const d=new Date();hist.unshift(d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+'  '+l);logEl.innerHTML='';hist.slice(0,30).forEach(h=>{const li=document.createElement('li');li.textContent=h;logEl.appendChild(li)})}
+
+/* ---------- Gesichtserkennung ---------- */
+const vid=$('vid'),prev=$('prev'),pc=prev.getContext('2d');
+let lmk=null,running=false,paused=false,sm=null,cal=null;
+try{cal=JSON.parse(localStorage.getItem('augenkom_cal')||'null')}catch(e){}
+const BASE='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+async function loadLib(){
+  let mod=null;
+  for(const u of [BASE+'/vision_bundle.mjs',BASE]){try{mod=await import(u);break}catch(e){}}
+  if(!mod)throw new Error('lib');
+  const fs=await mod.FilesetResolver.forVisionTasks(BASE+'/wasm');
+  const opt=d=>({baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',delegate:d},runningMode:'VIDEO',numFaces:1,outputFaceBlendshapes:true});
+  try{return await mod.FaceLandmarker.createFromOptions(fs,opt('GPU'))}catch(e){return await mod.FaceLandmarker.createFromOptions(fs,opt('CPU'))}
+}
+$('go').addEventListener('click',async()=>{
+  const err=$('err'),go=$('go');err.textContent='';go.disabled=true;go.textContent='Lädt …';
+  try{actx=new (window.AudioContext||window.webkitAudioContext)();actx.resume&&actx.resume()}catch(e){}
+  try{speechSynthesis.getVoices();const w=new SpeechSynthesisUtterance(' ');w.volume=0;w.lang='de-DE';speechSynthesis.speak(w)}catch(e){}
+  wake();
+  try{let s;try{s=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480,facingMode:'user'},audio:false})}catch(e1){if(e1&&e1.name==='OverconstrainedError')s=await navigator.mediaDevices.getUserMedia({video:true});else throw e1}vid.srcObject=s;await vid.play()}
+  catch(e){
+    const n=(e&&e.name)||'';
+    const M={
+      NotAllowedError:'Kamerazugriff wurde blockiert. Links neben der Adresszeile auf das Symbol klicken → Kamera „Zulassen“ → Seite neu laden. Unter Windows zusätzlich: Einstellungen → Datenschutz → Kamera → Desktop-Apps erlauben. Am Mac: Systemeinstellungen → Datenschutz → Kamera → Chrome einschalten.',
+      NotFoundError:'Keine Kamera gefunden. Ist eine Kamera angeschlossen bzw. eingebaut?',
+      NotReadableError:'Die Kamera wird gerade von einem anderen Programm benutzt (z. B. Zoom, Teams, Skype). Dieses schließen und neu laden.',
+      OverconstrainedError:'Die Kamera unterstützt die Einstellung nicht. Bitte neu laden.'
+    };
+    err.textContent=(!navigator.mediaDevices||!window.isSecureContext)?(IOS?'Auf dem iPad geht die Kamera nur, wenn diese Seite über eine https-Adresse in Safari geöffnet wird – nicht als Datei. Bitte die Datei z. B. bei tiiny.host hochladen und den Link in Safari öffnen.':'Dieser Browser erlaubt hier keine Kamera. Bitte über eine https-Adresse oder auf einem PC in Chrome/Edge öffnen.'):(M[n]||'Kamera nicht verfügbar ('+n+'). Bitte in Chrome oder Edge öffnen und Kamerazugriff erlauben.');
+    go.disabled=false;go.textContent='Kamera starten';return}
+  try{lmk=await loadLib()}
+  catch(e){err.textContent='Gesichtserkennung konnte nicht geladen werden. Bitte Internetverbindung prüfen und neu laden.';go.disabled=false;go.textContent='Kamera starten';return}
+  $('start').hidden=true;running=true;requestAnimationFrame(loop);
+  if(S.mode==='gaze')calibrate();else setStatus('Durchlauf-Modus: Augen schließen, wenn das richtige Feld leuchtet');
+});
+
+function feats(lm,bs){
+  const eye=(a,b)=>{const A=lm[a],B=lm[b],cx=(A.x+B.x)/2,cy=(A.y+B.y)/2;
+    const I=[lm[468],lm[473]].sort((p,q)=>Math.hypot(p.x-cx,p.y-cy)-Math.hypot(q.x-cx,q.y-cy))[0];
+    const w=Math.hypot(B.x-A.x,B.y-A.y)||1e-6;return[(I.x-A.x)/((B.x-A.x)||1e-6),(I.y-cy)/w]};
+  const r=eye(33,133),l=eye(362,263),s=n=>bs[n]||0;
+  return[(r[0]+l[0])/2,(r[1]+l[1])/2,
+    (s('eyeLookOutRight')+s('eyeLookInLeft')-s('eyeLookInRight')-s('eyeLookOutLeft'))/2,
+    (s('eyeLookDownLeft')+s('eyeLookDownRight')-s('eyeLookUpLeft')-s('eyeLookUpRight'))/2];
+}
+let lastTs=0;
+function loop(){
+  requestAnimationFrame(loop);
+  if(!lmk||vid.readyState<2)return;
+  const now=performance.now();if(now-lastTs<30)return;lastTs=now;
+  let res;try{res=lmk.detectForVideo(vid,now)}catch(e){return}
+  const lm=res.faceLandmarks&&res.faceLandmarks[0];
+  pc.drawImage(vid,0,0,160,120);
+  if(!lm){sm=null;frame(null,now);return}
+  pc.fillStyle='#46c08a';[468,473].forEach(i=>{pc.beginPath();pc.arc(lm[i].x*160,lm[i].y*120,3,0,7);pc.fill()});
+  const bs={};((res.faceBlendshapes&&res.faceBlendshapes[0]&&res.faceBlendshapes[0].categories)||[]).forEach(c=>bs[c.categoryName]=c.score);
+  const f=feats(lm,bs);sm=sm?sm.map((v,i)=>v+.35*(f[i]-v)):f;
+  frame({f:sm,raw:f,closed:((bs.eyeBlinkLeft||0)+(bs.eyeBlinkRight||0))/2>.55},now);
+}
+
+/* ---------- Kalibrierung ---------- */
+let calBuf=null,calibrating=false;
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const mean=a=>a.reduce((s,v)=>s+v,0)/a.length,sd=a=>{const m=mean(a);return Math.sqrt(mean(a.map(v=>(v-m)**2)))};
+async function calibrate(){
+  if(calibrating)return;calibrating=true;closeSet();$('cal').hidden=false;const dot=$('dot'),msg=$('calmsg');
+  const P=[['c',50,50],['l',16.7,50],['r',83.3,50],['u',50,16.7],['d',50,83.3]],smp={};
+  speak('Bitte auf den grünen Punkt schauen.');
+  for(const [k,x,y] of P){
+    dot.style.left=x+'%';dot.style.top=y+'%';msg.textContent='Bitte auf den grünen Punkt schauen';
+    await wait(1400);calBuf=[];const t0=performance.now();
+    while(calBuf.length<35&&performance.now()-t0<9000)await wait(100);
+    if(calBuf.length<10){calBuf=null;msg.textContent='Gesicht nicht erkannt – Kamera und Licht prüfen. Neuer Versuch …';await wait(2500);calibrating=false;$('cal').hidden=true;return calibrate();}
+    smp[k]=calBuf;calBuf=null;
+  }
+  const axis=(a,b,fs)=>{let best=null;for(const f of fs){const A=smp[a].map(s=>s[f]),B=smp[b].map(s=>s[f]),C=smp.c.map(s=>s[f]);
+    const sep=Math.abs(mean(B)-mean(A))/(sd(A)+sd(B)+sd(C)+1e-6);if(!best||sep>best.sep)best={f,sep,c:mean(C),lo:mean(A),hi:mean(B)}}return best};
+  cal={x:axis('l','r',[0,2]),y:axis('u','d',[1,3])};
+  try{localStorage.setItem('augenkom_cal',JSON.stringify(cal))}catch(e){}
+  $('cal').hidden=true;calibrating=false;armed=false;
+  const q=Math.min(cal.x.sep,cal.y.sep);
+  setStatus(q<1.2?'Kalibrierung ungenau. Neu kalibrieren (Taste K) oder Durchlauf-Modus nutzen.':'Bereit. Ein Feld ansehen und halten.');
+}
+
+/* ---------- Auswertung pro Bild ---------- */
+let curZone=4,pend=4,pendT=0,dwellAcc=0,lastF=0,closedT=0,blinkFired=false,scanIdx=0,scanT=0,blinkCell=-1;
+function resetDwell(){dwellAcc=0;tiles.forEach(t=>{t.classList.remove('look');const f=t.querySelector('.fill');if(f)f.style.width='0'})}
+function ax(v,a){const t=v-a.c,dl=a.lo-a.c,dh=a.hi-a.c;if(dl&&t/dl>S.thr)return 0;if(dh&&t/dh>S.thr)return 2;return 1}
+function frame(d,now){
+  const dt=lastF?Math.min(now-lastF,200):0;lastF=now;
+  if(calibrating){if(d&&calBuf&&!d.closed)calBuf.push(d.raw);return}
+  if(!running||paused||ovOpen)return;
+  if(!d){setStatus('Kein Gesicht erkannt');resetDwell();closedT=0;return}
+  // lange geschlossene Augen
+  if(d.closed){if(!closedT){closedT=now;blinkCell=S.mode==='scan'?CELLS[scanIdx]:-1}
+    if(S.mode==='scan'&&!blinkFired&&now-closedT>=S.blink*1000){blinkFired=true;select(blinkCell)}
+  }else{closedT=0;blinkFired=false}
+  if(S.mode==='scan'){
+    if(!scanT)scanT=now;
+    if(!d.closed&&now-scanT>=S.scan*1000){scanIdx=(scanIdx+1)%8;scanT=now}
+    tiles.forEach((t,c)=>t.classList.toggle('scan',c===CELLS[scanIdx]));
+    setStatus('Augen '+S.blink.toString().replace('.',',')+' s schließen = auswählen');return;
+  }
+  tiles.forEach(t=>t.classList.remove('scan'));
+  if(!cal){setStatus('Bitte kalibrieren (Taste K)');return}
+  if(d.closed)return;
+  const z=ax(d.f[cal.y.f],cal.y)*3+ax(d.f[cal.x.f],cal.x);
+  if(z!==pend){pend=z;pendT=now}
+  if(z!==curZone&&now-pendT>150){curZone=z;resetDwell()}
+  tiles.forEach((t,c)=>t.classList.toggle('look',c===curZone&&c!==4));
+  if(curZone===4){armed=true;dwellAcc=0;setStatus('Ruhezone – hier hinschauen, um nichts auszuwählen');return}
+  if(!armed){setStatus('Bitte kurz in die Mitte schauen');return}
+  dwellAcc+=dt;const f=tiles[curZone].querySelector('.fill');if(f)f.style.width=Math.min(100,dwellAcc/(S.dwell*10))+'%';
+  setStatus('Halten …');
+  if(dwellAcc>=S.dwell*1000)select(curZone);
+}
+
+/* ---------- Einstellungen ---------- */
+const setEl=$('set');
+function openSet(){setEl.hidden=false;fillSet()}
+function closeSet(){setEl.hidden=true}
+$('gear').addEventListener('click',e=>{e.stopPropagation();openSet()});$('close').addEventListener('click',closeSet);
+function fillSet(){
+  document.querySelectorAll('input[name=mode]').forEach(r=>r.checked=r.value===S.mode);
+  ['dwell','thr','scan','blink','rep'].forEach(k=>$(k).value=S[k]);$('sound').checked=S.sound;$('voice').checked=S.voice;showVals();
+  const box=$('items');box.innerHTML='';
+  S.items.forEach((it,k)=>{const w=document.createElement('div');w.className='it';w.innerHTML='<input type="text" data-f="l"><input type="text" data-f="p">';
+    w.querySelectorAll('input').forEach(inp=>{inp.value=it[inp.dataset.f];inp.addEventListener('input',()=>{it[inp.dataset.f]=inp.value;save();renderTiles()})});box.appendChild(w)});
+}
+function showVals(){const fmt=v=>String(v).replace('.',',');$('v_dwell').textContent=fmt(S.dwell);$('v_thr').textContent=fmt(S.thr);$('v_scan').textContent=fmt(S.scan);$('v_blink').textContent=fmt(S.blink);$('v_rep').textContent=S.rep>0?S.rep+' s':'nie'}
+['dwell','thr','scan','blink','rep'].forEach(k=>$(k).addEventListener('input',()=>{S[k]=parseFloat($(k).value);save();showVals()}));
+['sound','voice'].forEach(k=>$(k).addEventListener('change',()=>{S[k]=$(k).checked;save()}));
+document.querySelectorAll('input[name=mode]').forEach(r=>r.addEventListener('change',()=>{S.mode=r.value;save();resetDwell();scanT=0;
+  if(S.mode==='gaze'&&running&&!cal)calibrate()}));
+$('recal').addEventListener('click',()=>{if(running)calibrate()});
+$('pause').addEventListener('click',()=>{paused=!paused;$('pause').textContent=paused?'Weiter':'Pause';resetDwell();setStatus(paused?'Pausiert':'Weiter')});
+$('test').addEventListener('click',()=>{beep();speak('Test. Ich möchte trinken.')});
+$('reset').addEventListener('click',()=>{S.items=JSON.parse(JSON.stringify(ITEMS));save();renderTiles();fillSet()});
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT'&&e.target.type==='text')return;
+  if(e.key===' '||e.key==='Enter'){if(ovOpen){e.preventDefault();dismiss()}}
+  else if(e.key==='k'||e.key==='K'){if(running)calibrate()}
+  else if(e.key==='p'||e.key==='P')$('pause').click();
+  else if(e.key==='s'||e.key==='S')setEl.hidden?openSet():closeSet();
+  else if(e.key==='Escape')closeSet();
+});
+}
+</script>
+</body>
+</html>
