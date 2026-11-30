@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mimik-Erkennung</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mimik">
+<style>
+:root{--bg:#f3f0e8;--ink:#1c1b18;--tile:#ffffff;--line:#d8d2c5;--acc:#0b6e4f;--hot:#e3f2ea;--mute:#6b675e;--warn:#b5651d}
+@media(prefers-color-scheme:dark){:root{--bg:#111311;--ink:#f0efe9;--tile:#1c201d;--line:#333934;--acc:#46c08a;--hot:#163428;--mute:#9aa29c;--warn:#e0a060}}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:17px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-touch-callout:none;touch-action:manipulation}
+button{font:inherit;color:inherit;cursor:pointer}
+#app{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;height:100vh;height:100dvh;padding:16px}
+@media(max-width:820px){#app{grid-template-columns:1fr;height:auto}}
+.card{background:var(--tile);border:2px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px;overflow:auto}
+#stage{position:relative}
+#cv{width:100%;aspect-ratio:4/3;border-radius:12px;background:#000;transform:scaleX(-1);display:block}
+#res{position:absolute;left:24px;right:24px;top:24px;background:var(--acc);color:#fff;border-radius:14px;padding:14px 18px;text-align:center}
+#res[hidden]{display:none}
+#resw{font-size:clamp(36px,7vw,72px);font-weight:800;line-height:1.05}
+#ress{font-size:16px;opacity:.9}
+#act{height:14px;border-radius:7px;background:var(--line);position:relative;overflow:hidden}
+#actb{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--acc)}
+#actt{position:absolute;top:-3px;bottom:-3px;width:3px;background:var(--warn)}
+#st{font-size:19px;font-weight:600;min-height:1.5em}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{border:2px solid var(--line);background:none;border-radius:12px;padding:10px 16px;min-height:44px;font-weight:600}
+.tab[aria-selected=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn{border:2px solid var(--line);background:none;border-radius:12px;padding:10px 16px;min-height:44px}
+.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.small{font-size:14px;color:var(--mute)}
+h2{margin:4px 0 0;font-size:22px}
+.g{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3em;gap:8px;align-items:center;margin:4px 0}
+.bar{height:16px;border-radius:8px;background:var(--line);position:relative;overflow:hidden}
+.bar i{position:absolute;left:0;top:0;bottom:0;background:var(--acc)}
+.bar b{position:absolute;top:0;bottom:0;width:3px;background:var(--warn)}
+.num{text-align:right;font-variant-numeric:tabular-nums;font-size:14px}
+.w{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:8px;align-items:center;border-top:1px solid var(--line);padding:8px 0}
+.w .n{font-weight:700;font-size:19px}
+.cnt{font-size:14px;color:var(--mute);white-space:nowrap}
+.cnt.ok{color:var(--acc)}
+input[type=text]{font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px}
+input[type=range]{width:100%}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:2px solid var(--line);background:none;border-radius:999px;padding:8px 14px;min-height:44px}
+#log{list-style:none;padding:0;margin:0;font-size:15px}#log li{padding:4px 0;border-bottom:1px solid var(--line)}
+.layer{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:10;background:var(--bg)}
+.layer[hidden]{display:none}
+.layer h1{font-size:clamp(30px,5vw,48px);line-height:1.05;margin:0 0 12px}
+.layer p,.layer li{max-width:62ch;margin:6px auto;text-align:left}
+.layer ul{padding-left:1.2em;margin:10px auto;max-width:62ch}
+.big{background:var(--acc);color:#fff;border:0;border-radius:14px;padding:16px 34px;font-size:22px;font-weight:700;margin-top:18px}
+#err{color:#c0392b;font-weight:600;max-width:60ch}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+</style>
+</head>
+<body>
+<video id="vid" playsinline webkit-playsinline muted autoplay style="position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none"></video>
+
+<div id="start" class="layer">
+  <h1>Mimik-Erkennung</h1>
+  <p>Dieses Tool misst über die Kamera, welche Gesichtsmuskeln dein Vater noch bewegen kann: Stirn, Augen, Wangen, Lippen, Kiefer und Kopf/Hals. Danach lernt es seine ganz eigenen Mundbewegungen für ein paar Wörter und erkennt sie wieder.</p>
+  <ul>
+    <li>Kein echtes Lippenlesen beliebiger Sätze. Es erkennt nur die Wörter, die ihr vorher gemeinsam aufgenommen habt (am besten 6–8 Wörter mit je 5 Aufnahmen).</li>
+    <li>Gesicht frontal zur Kamera, gut von vorne beleuchtet, Mund gut sichtbar (kein Schlauch oder Maske davor).</li>
+    <li>Der Hals selbst ist für die Kamera nicht messbar. Gemessen wird stattdessen die Kopfbewegung (Nicken, Drehen, Neigen).</li>
+  </ul>
+  <button class="big" id="go">Kamera starten</button>
+  <p id="err"></p>
+</div>
+
+<div id="app">
+  <section class="card" id="stage" aria-label="Kamera">
+    <canvas id="cv" width="640" height="480"></canvas>
+    <div id="res" aria-live="polite" hidden><div id="resw"></div><div id="ress"></div></div>
+    <div id="st" aria-live="polite">Kamera startet …</div>
+    <div><div class="small">Bewegung jetzt (orange Strich = Auslöse-Schwelle)</div><div id="act"><div id="actb"></div><div id="actt"></div></div></div>
+    <div class="row"><button class="btn" id="rest">Ruhe neu messen</button><span class="small">Gesicht 3 Sekunden entspannen lassen</span></div>
+  </section>
+
+  <section class="card">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" data-t="scan" aria-selected="true">1 · Muskel-Scan</button>
+      <button class="tab" role="tab" data-t="learn" aria-selected="false">2 · Wörter lernen</button>
+      <button class="tab" role="tab" data-t="rec" aria-selected="false">3 · Erkennen</button>
+    </div>
+
+    <div id="p_scan">
+      <h2>Was kann er noch bewegen?</h2>
+      <p class="small">Balken = Bewegung jetzt, oranger Strich = stärkste Bewegung seit Beginn. Der geführte Test fragt jede Bewegung einzeln ab.</p>
+      <div id="groups"></div>
+      <div class="row"><button class="btn pri" id="test">Geführten Test starten</button><button class="btn" id="clrmax">Höchstwerte zurücksetzen</button></div>
+      <div id="testres"></div>
+    </div>
+
+    <div id="p_learn" hidden>
+      <h2>Wörter anlernen</h2>
+      <p class="small">Auf „Aufnehmen“ tippen, dann versucht dein Vater das Wort zu sagen oder mit dem Mund zu formen. Die Aufnahme startet und endet von selbst. Am besten 5 Aufnahmen pro Wort, verteilt über den Tag.</p>
+      <div id="words"></div>
+      <div class="row" style="margin-top:8px"><input type="text" id="nw" placeholder="Neues Wort, z. B. Schmerzen" aria-label="Neues Wort" style="flex:1"><button class="btn" id="add">Hinzufügen</button></div>
+      <details style="margin-top:12px"><summary>Feineinstellung</summary>
+        <label>Empfindlichkeit: <b id="v_sens"></b><input type="range" id="sens" min="2" max="8" step="0.5"><span class="small">Kleiner = reagiert schon auf ganz schwache Bewegungen (aber auch eher auf zufällige).</span></label>
+        <div class="row"><button class="btn" id="wipe">Alle Aufnahmen löschen</button></div>
+      </details>
+    </div>
+
+    <div id="p_rec" hidden>
+      <h2>Erkennen</h2>
+      <p class="small">Sobald er eine Bewegung macht, zeigt das Tool das wahrscheinlichste Wort. Tippt nach jeder Erkennung das richtige Wort an – so lernt es mit jedem Mal dazu.</p>
+      <label class="row"><input type="checkbox" id="say"> Erkanntes Wort vorlesen (nur wenn ziemlich sicher)</label>
+      <div id="fb" hidden><div class="small">Was hat er gemeint?</div><div class="chips" id="chips"></div></div>
+      <h2 style="font-size:17px;margin-top:10px">Verlauf</h2>
+      <ul id="log"><li class="small">Noch nichts erkannt.</li></ul>
+    </div>
+  </section>
+</div>
+
+<script type="module">
+{
+const $=id=>document.getElementById(id);
+const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const mean=a=>a.reduce((s,v)=>s+v,0)/a.length,sd=a=>{const m=mean(a);return Math.sqrt(mean(a.map(v=>(v-m)**2)))};
+let wl=null;async function wake(){try{if('wakeLock' in navigator&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}catch(e){}}
+
+/* ---------- Merkmale ---------- */
+const FN=['browInnerUp','browOuterUpLeft','browOuterUpRight','browDownLeft','browDownRight',
+ 'eyeSquintLeft','eyeSquintRight','eyeWideLeft','eyeWideRight',
+ 'cheekPuff','cheekSquintLeft','cheekSquintRight','noseSneerLeft','noseSneerRight',
+ 'mouthPucker','mouthFunnel','mouthSmileLeft','mouthSmileRight','mouthFrownLeft','mouthFrownRight','mouthPressLeft','mouthPressRight',
+ 'mouthRollLower','mouthRollUpper','mouthShrugLower','mouthShrugUpper','mouthStretchLeft','mouthStretchRight','mouthLeft','mouthRight','mouthClose',
+ 'mouthUpperUpLeft','mouthUpperUpRight','mouthLowerDownLeft','mouthLowerDownRight','mouthDimpleLeft','mouthDimpleRight',
+ 'jawOpen','jawLeft','jawRight','jawForward'];
+const EXTRA=['lipOpen','lipWidth','yaw','pitch','roll'];
+const ALL=[...FN,...EXTRA];
+const GROUPS=[
+ {k:'brow',l:'Stirn / Brauen',f:n=>n.startsWith('brow')},
+ {k:'eyes',l:'Augenlider',f:n=>n.startsWith('eyeSquint')||n.startsWith('eyeWide')},
+ {k:'cheek',l:'Wangen / Nase',f:n=>n.startsWith('cheek')||n.startsWith('nose')},
+ {k:'lips',l:'Lippen',f:n=>n.startsWith('mouth')||n==='lipOpen'||n==='lipWidth'},
+ {k:'jaw',l:'Kiefer',f:n=>n.startsWith('jaw')},
+ {k:'head',l:'Kopf / Hals',f:n=>n==='yaw'||n==='pitch'||n==='roll'}
+].map(g=>({...g,idx:ALL.map((n,i)=>g.f(n)?i:-1).filter(i=>i>=0),max:0,cur:0}));
+function fvec(lm,bs){
+  const d=(a,b)=>Math.hypot(lm[a].x-lm[b].x,lm[a].y-lm[b].y);
+  const A=lm[33],B=lm[263],N=lm[1],ed=d(33,263)||1e-6,mx=(A.x+B.x)/2,my=(A.y+B.y)/2;
+  return[...FN.map(n=>bs[n]||0),d(13,14)/ed*2,d(61,291)/ed*2,(N.x-mx)/ed*2,(N.y-my)/ed*2,Math.atan2(B.y-A.y,B.x-A.x)*2];
+}
+
+/* ---------- Daten ---------- */
+const DEFW=['Ja','Nein','Trinken','Essen','Umlagern','Hilfe'];
+let D={words:DEFW.map(n=>({n,s:[]})),base:null,noise:null,sens:4,say:true};
+try{const s=JSON.parse(localStorage.getItem('mimik')||'null');if(s&&Array.isArray(s.words))D=Object.assign(D,s)}catch(e){}
+function save(){try{localStorage.setItem('mimik',JSON.stringify(D))}catch(e){setStatus('Speicher voll – bitte ältere Aufnahmen löschen')}}
+let armed=null,lastSeg=null;
+const round=seq=>seq.map(f=>f.map(v=>Math.round(v*1000)/1000));
+
+/* ---------- Ton & Sprache ---------- */
+let actx=null;
+function beep(f=880){if(!actx)return;try{const t=actx.currentTime,g=actx.createGain(),o=actx.createOscillator();o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.3,t+.02);g.gain.linearRampToValueAtTime(0,t+.25);o.connect(g).connect(actx.destination);o.start(t);o.stop(t+.27)}catch(e){}}
+function speak(txt){if(!('speechSynthesis' in window))return;try{const busy=speechSynthesis.speaking||speechSynthesis.pending;if(busy)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt);u.lang='de-DE';const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.toLowerCase().startsWith('de'));if(v)u.voice=v;busy?setTimeout(()=>speechSynthesis.speak(u),150):speechSynthesis.speak(u)}catch(e){}}
+
+/* ---------- Oberfläche ---------- */
+const st=$('st'),setStatus=t=>{st.textContent=t};
+let tab='scan';
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{tab=b.dataset.t;
+  document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-selected',x===b));
+  ['scan','learn','rec'].forEach(t=>$('p_'+t).hidden=t!==tab);armed=null;$('res').hidden=true;
+  if(tab==='rec')setStatus(trainedCount()<2?'Bitte zuerst mindestens 2 Wörter mit je 2+ Aufnahmen anlernen':'Bereit – warte auf eine Bewegung');
+  else if(tab==='learn')setStatus('Wort wählen und „Aufnehmen“ tippen');else setStatus('Muskel-Scan läuft');
+  renderWords()}));
+$('groups').innerHTML=GROUPS.map(g=>`<div class="g"><span>${g.l}</span><div class="bar"><i id="gb_${g.k}"></i><b id="gm_${g.k}"></b></div><span class="num" id="gn_${g.k}"></span></div>`).join('');
+$('clrmax').addEventListener('click',()=>GROUPS.forEach(g=>g.max=0));
+function trainedCount(){return D.words.filter(w=>w.s.length>=2).length}
+function renderWords(){
+  const box=$('words');box.innerHTML='';
+  D.words.forEach((w,i)=>{const r=document.createElement('div');r.className='w';
+    r.innerHTML='<span class="n"></span><span class="cnt"></span><button class="btn pri">Aufnehmen</button><button class="btn" aria-label="Löschen">✕</button>';
+    r.querySelector('.n').textContent=w.n;const c=r.querySelector('.cnt');c.textContent=w.s.length+' / 5';c.classList.toggle('ok',w.s.length>=5);
+    const [rb,db]=r.querySelectorAll('button');
+    if(armed&&armed.w===w){rb.textContent='Abbrechen';rb.classList.remove('pri')}
+    rb.addEventListener('click',()=>{if(armed&&armed.w===w){armed=null;setStatus('Abgebrochen');renderWords()}else arm(w)});
+    db.addEventListener('click',()=>{if(!w.s.length||confirmDel===w){D.words.splice(i,1);confirmDel=null;save();renderWords()}else{confirmDel=w;db.textContent='Sicher?'}});
+    box.appendChild(r)});
+  const ch=$('chips');ch.innerHTML='';
+  D.words.forEach(w=>{const b=document.createElement('button');b.className='chip';b.textContent=w.n;b.addEventListener('click',()=>feedback(w));ch.appendChild(b)});
+  const nb=document.createElement('button');nb.className='chip';nb.textContent='Nichts davon';nb.addEventListener('click',()=>{lastSeg=null;$('fb').hidden=true});ch.appendChild(nb);
+}
+let confirmDel=null;
+$('add').addEventListener('click',()=>{const n=$('nw').value.trim();if(!n)return;D.words.push({n,s:[]});$('nw').value='';save();renderWords()});
+$('wipe').addEventListener('click',()=>{if($('wipe').dataset.c){D.words.forEach(w=>w.s=[]);save();renderWords();$('wipe').textContent='Alle Aufnahmen löschen';delete $('wipe').dataset.c}else{$('wipe').dataset.c=1;$('wipe').textContent='Wirklich alles löschen?'}});
+$('sens').value=D.sens;$('v_sens').textContent=String(D.sens).replace('.',',');
+$('sens').addEventListener('input',()=>{D.sens=parseFloat($('sens').value);$('v_sens').textContent=String(D.sens).replace('.',',');save()});
+$('say').checked=D.say;$('say').addEventListener('change',()=>{D.say=$('say').checked;save()});
+renderWords();
+
+/* ---------- Ruhe-Messung ---------- */
+let restBuf=null;
+async function measureRest(){
+  setStatus('Bitte 3 Sekunden ganz entspannt in die Kamera schauen …');restBuf=[];await wait(3000);
+  const b=restBuf;restBuf=null;
+  if(b.length<20){setStatus('Gesicht nicht erkannt – Licht und Abstand prüfen, dann „Ruhe neu messen“');return}
+  D.base=ALL.map((_,j)=>mean(b.map(f=>f[j])));
+  const a=b.map(f=>act(f));D.noise={m:mean(a),s:Math.max(sd(a),.004)};save();
+  GROUPS.forEach(g=>g.max=0);setStatus('Ruhe gemessen. '+(tab==='scan'?'Muskel-Scan läuft':'Bereit'));
+}
+$('rest').addEventListener('click',measureRest);
+const delta=f=>f.map((v,j)=>v-D.base[j]);
+const act=f=>Math.sqrt(delta(f).reduce((s,v)=>s+v*v,0));
+const thr=()=>D.noise?Math.max(D.noise.m+D.sens*D.noise.s,.03):Infinity;
+
+/* ---------- Bewegungs-Abschnitte erkennen ---------- */
+let seg=null,pre=[],above=0,below=0;
+function segmenter(f,a){
+  const T=thr();const d=delta(f);
+  pre.push(d);if(pre.length>4)pre.shift();
+  if(!seg){above=a>T?above+1:0;
+    if(above>=3){seg=pre.slice();below=0}
+    else if(D.base){const k=.002;D.base=D.base.map((v,j)=>v+k*(f[j]-v))} // langsame Anpassung im Ruhezustand
+    return null}
+  seg.push(d);below=a<T?below+1:0;
+  if(below>=10||seg.length>=150){const s=seg.slice(0,seg.length-Math.min(below,9));seg=null;above=0;return s.length>=6?s:null}
+  return null;
+}
+
+/* ---------- Vergleich (DTW) ---------- */
+function resamp(q,n=30){if(q.length<=n)return q;const o=[];for(let i=0;i<n;i++){const t=i*(q.length-1)/(n-1),a=Math.floor(t),b=Math.min(q.length-1,a+1),f=t-a;o.push(q[a].map((v,j)=>v+(q[b][j]-v)*f))}return o}
+function dtw(A,B){const n=A.length,m=B.length,w=Math.max(6,Math.abs(n-m)+3);let prev=new Float64Array(m+1).fill(Infinity);prev[0]=0;
+  for(let i=1;i<=n;i++){const cur=new Float64Array(m+1).fill(Infinity),c=Math.round(i*m/n),lo=Math.max(1,c-w),hi=Math.min(m,c+w);
+    for(let j=lo;j<=hi;j++){const a=A[i-1],b=B[j-1];let d=0;for(let k=0;k<a.length;k++){const q=a[k]-b[k];d+=q*q}cur[j]=Math.sqrt(d)+Math.min(prev[j],prev[j-1],cur[j-1])}
+    prev=cur}
+  return prev[m]/(n+m)}
+function wordDist(q,w){const ds=w.s.map(s=>dtw(q,s)).sort((a,b)=>a-b);return ds.length>1?(ds[0]+ds[1])/2:ds[0]}
+function rejectThr(){const L=[];D.words.forEach(w=>{if(w.s.length<2)return;w.s.forEach((s,i)=>{let b=Infinity;w.s.forEach((t,j)=>{if(i!==j)b=Math.min(b,dtw(s,t))});L.push(b)})});
+  if(L.length<3)return Infinity;L.sort((a,b)=>a-b);return L[L.length>>1]*2.5}
+function classify(q){const ws=D.words.filter(w=>w.s.length>=1);if(!ws.length)return null;
+  const r=ws.map(w=>({w,d:wordDist(q,w)})).sort((a,b)=>a.d-b.d);
+  return{best:r[0],second:r[1]||null,rej:rejectThr()}}
+
+/* ---------- Aufnehmen ---------- */
+function arm(w){if(!D.base){setStatus('Bitte zuerst „Ruhe neu messen“');return}
+  armed={w,t:performance.now()};seg=null;above=0;renderWords();beep(660);
+  setStatus('Jetzt „'+w.n+'“ versuchen …');speak(w.n)}
+function stored(q){return round(resamp(q))}
+
+/* ---------- Erkennen ---------- */
+const hist=[];
+function recognize(q){
+  const c=classify(q);if(!c)return;
+  const {best,second,rej}=c,ratio=second?best.d/second.d:.5,ok=best.d<=rej;
+  let label,conf;
+  if(!ok){label='Nicht sicher erkannt';conf='Am ähnlichsten: „'+best.w.n+'“'}
+  else{label=best.w.n;conf=ratio<.7?'ziemlich sicher':ratio<.88?'unsicher – vielleicht auch „'+second.w.n+'“':'sehr unsicher – oder „'+second.w.n+'“'}
+  $('resw').textContent=label;$('ress').textContent=conf;$('res').hidden=false;beep(ok?880:440);
+  if(ok&&ratio<.7&&D.say)setTimeout(()=>speak(best.w.n),300);
+  lastSeg=q;$('fb').hidden=false;
+  hist.unshift(new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+'  '+(ok?best.w.n:'? ('+best.w.n+')')+'  · '+conf.split(' –')[0]);
+  const log=$('log');log.innerHTML='';hist.slice(0,30).forEach(h=>{const li=document.createElement('li');li.textContent=h;log.appendChild(li)});
+  setStatus('Bereit – warte auf eine Bewegung');
+}
+function feedback(w){if(!lastSeg)return;w.s.push(stored(lastSeg));if(w.s.length>15)w.s.shift();lastSeg=null;save();$('fb').hidden=true;renderWords();setStatus('Gespeichert als „'+w.n+'“ – danke, das verbessert die Erkennung')}
+
+/* ---------- Geführter Test ---------- */
+let testing=false;
+const TESTS=[['Augenbrauen hochziehen','brow'],['Augen fest zukneifen','eyes'],['Lächeln','lips'],['Lippen spitzen wie für einen Kuss','lips'],['Lippen fest aufeinanderpressen','lips'],['Mund öffnen','jaw'],['Wangen aufblasen','cheek'],['Mit dem Kopf nicken','head'],['Kopf zur Seite drehen','head']];
+$('test').addEventListener('click',async()=>{
+  if(testing)return;if(!D.base){setStatus('Bitte zuerst „Ruhe neu messen“');return}
+  testing=true;$('test').disabled=true;const out=[];$('testres').innerHTML='';
+  for(const [txt,k] of TESTS){const g=GROUPS.find(x=>x.k===k);
+    setStatus('Bitte: '+txt);speak(txt);await wait(900);let m=0;const t0=performance.now();
+    while(performance.now()-t0<3500){m=Math.max(m,g.cur);await wait(60)}
+    out.push([txt,m]);setStatus('Entspannen …');await wait(1300)}
+  const top=Math.max(.15,...out.map(o=>o[1]));
+  $('testres').innerHTML='<h2 style="font-size:17px;margin-top:12px">Ergebnis</h2>'+out.map(([t,m])=>{
+    const lv=m>.25?'gut sichtbar':m>.08?'schwach':'kaum messbar';
+    return `<div class="g"><span>${t}</span><div class="bar"><i style="width:${Math.min(100,m/top*100)}%"></i></div><span class="num">${lv.split(' ')[0]}</span></div>`}).join('')+
+    '<p class="small">Bewegungen mit „gut“ oder „schwach“ eignen sich als Signal, z. B. für Ja/Nein. Diese sollte er beim Wörter-Anlernen nutzen.</p>';
+  setStatus('Test fertig');testing=false;$('test').disabled=false;
+});
+
+/* ---------- Kamera & Schleife ---------- */
+const vid=$('vid'),cv=$('cv'),cx=cv.getContext('2d');
+let lmk=null;
+const LIPS=[61,146,91,181,84,17,314,405,321,375,291,409,270,269,267,0,37,39,40,185];
+const BASE='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+async function loadLib(){let mod=null;
+  for(const u of [BASE+'/vision_bundle.mjs',BASE]){try{mod=await import(u);break}catch(e){}}
+  if(!mod)throw new Error('lib');
+  const fs=await mod.FilesetResolver.forVisionTasks(BASE+'/wasm');
+  const opt=d=>({baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',delegate:d},runningMode:'VIDEO',numFaces:1,outputFaceBlendshapes:true});
+  try{return await mod.FaceLandmarker.createFromOptions(fs,opt('GPU'))}catch(e){return await mod.FaceLandmarker.createFromOptions(fs,opt('CPU'))}}
+$('go').addEventListener('click',async()=>{
+  const err=$('err'),go=$('go');err.textContent='';go.disabled=true;go.textContent='Lädt …';
+  try{actx=new (window.AudioContext||window.webkitAudioContext)();actx.resume&&actx.resume()}catch(e){}
+  try{speechSynthesis.getVoices();const w=new SpeechSynthesisUtterance(' ');w.volume=0;w.lang='de-DE';speechSynthesis.speak(w)}catch(e){}
+  wake();
+  try{let s;try{s=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720},facingMode:'user'},audio:false})}catch(e1){if(e1&&e1.name==='OverconstrainedError')s=await navigator.mediaDevices.getUserMedia({video:true});else throw e1}vid.srcObject=s;await vid.play()}
+  catch(e){const n=(e&&e.name)||'';
+    const M={NotAllowedError:'Kamerazugriff wurde blockiert. In Safari: aA-Symbol in der Adresszeile → Website-Einstellungen → Kamera „Erlauben“ und neu laden.',NotFoundError:'Keine Kamera gefunden.',NotReadableError:'Die Kamera wird gerade von einem anderen Programm benutzt. Dieses schließen und neu laden.'};
+    err.textContent=(!navigator.mediaDevices||!window.isSecureContext)?'Die Kamera geht nur, wenn diese Seite über eine https-Adresse geöffnet wird.':(M[n]||'Kamera nicht verfügbar ('+n+').');
+    go.disabled=false;go.textContent='Kamera starten';return}
+  try{lmk=await loadLib()}catch(e){err.textContent='Gesichtserkennung konnte nicht geladen werden. Bitte Internetverbindung prüfen und neu laden.';go.disabled=false;go.textContent='Kamera starten';return}
+  $('start').hidden=true;requestAnimationFrame(loop);
+  if(!D.base)measureRest();else setStatus('Muskel-Scan läuft');
+});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){wake();if(actx&&actx.resume)actx.resume();if(vid.srcObject&&vid.paused)vid.play().catch(()=>{})}});
+
+let lastTs=0;
+function loop(){
+  requestAnimationFrame(loop);
+  if(!lmk||vid.readyState<2)return;
+  const now=performance.now();if(now-lastTs<30)return;lastTs=now;
+  let res;try{res=lmk.detectForVideo(vid,now)}catch(e){return}
+  const W=cv.width,H=cv.height,vw=vid.videoWidth||640,vh=vid.videoHeight||480,sc=Math.max(W/vw,H/vh),dw=vw*sc,dh=vh*sc,ox=(W-dw)/2,oy=(H-dh)/2;
+  cx.drawImage(vid,ox,oy,dw,dh);
+  const lm=res.faceLandmarks&&res.faceLandmarks[0];
+  if(!lm){if(!restBuf&&!testing)setStatus('Kein Gesicht erkannt');$('actb').style.width='0';return}
+  cx.strokeStyle='#46c08a';cx.lineWidth=3;cx.beginPath();LIPS.forEach((i,k)=>{const x=ox+lm[i].x*dw,y=oy+lm[i].y*dh;k?cx.lineTo(x,y):cx.moveTo(x,y)});cx.closePath();cx.stroke();
+  const bs={};((res.faceBlendshapes&&res.faceBlendshapes[0]&&res.faceBlendshapes[0].categories)||[]).forEach(c=>bs[c.categoryName]=c.score);
+  const f=fvec(lm,bs);
+  if(restBuf){restBuf.push(f);return}
+  if(!D.base)return;
+  const a=act(f),T=thr(),scale=Math.max(T*3,.3);
+  $('actb').style.width=Math.min(100,a/scale*100)+'%';$('actt').style.left=Math.min(100,T/scale*100)+'%';
+  const d=delta(f);
+  GROUPS.forEach(g=>{g.cur=Math.max(...g.idx.map(i=>Math.abs(d[i])));g.max=Math.max(g.max,g.cur)});
+  if(tab==='scan')GROUPS.forEach(g=>{$('gb_'+g.k).style.width=Math.min(100,g.cur/.6*100)+'%';$('gm_'+g.k).style.left=Math.min(99,g.max/.6*100)+'%';$('gn_'+g.k).textContent=Math.round(g.cur*100)});
+  if(testing||tab==='scan')return;
+  if(tab==='learn'&&!armed)return;
+  const q=segmenter(f,a);
+  if(tab==='learn'&&armed){
+    if(!q){if(seg)setStatus('Nehme auf …');else if(now-armed.t>8000){setStatus('Keine Bewegung erkannt. Nochmal „Aufnehmen“ oder Empfindlichkeit erhöhen.');armed=null;renderWords()}return}
+    const w=armed.w;w.s.push(stored(q));if(w.s.length>15)w.s.shift();armed=null;save();beep(880);renderWords();
+    setStatus('Aufnahme für „'+w.n+'“ gespeichert ('+w.s.length+')');return}
+  if(tab==='rec'){if(seg)setStatus('Bewegung erkannt …');if(q)recognize(resamp(q))}
+}
+}
+</script>
+</body>
+</html>
