@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Augen-Talker</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Talker">
+<style>
+:root{--bg:#eef1f4;--panel:#ffffff;--ink:#14181d;--mute:#5d6873;--line:#ccd4dc;--key:#ffffff;--acc:#0a66c2;--acc2:#e8f1fb;--ok:#1f8a4c;--warn:#c2410c;--fill:#0a66c2}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1317;--panel:#171c22;--ink:#eef2f6;--mute:#9aa6b2;--line:#2c343d;--key:#1d242b;--acc:#4ea1ff;--acc2:#16283b;--ok:#3fbf73;--warn:#f08a4b;--fill:#4ea1ff}}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:17px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+button{font:inherit;color:inherit;cursor:pointer}
+#wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;height:100vh;height:100dvh}
+#trigger{width:0;padding:0;overflow:hidden;border:0;background:var(--ok);color:#fff;font-weight:800;font-size:22px;writing-mode:vertical-rl;text-orientation:mixed;letter-spacing:.04em;position:relative}
+body.comfort #trigger{width:clamp(80px,9vw,120px)}
+.scr{display:none;height:100%;padding:1.2vmin;gap:1.2vmin;flex-direction:column}
+.scr.on{display:flex}
+/* Tasten allgemein */
+.k{position:relative;overflow:hidden;background:var(--key);border:2px solid var(--line);border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px;text-align:center;font-weight:700}
+.k::after{content:"";position:absolute;left:0;bottom:0;height:7px;width:calc(var(--p,0)*100%);background:var(--fill)}
+.k.st2::after{background:var(--ok)}
+.k.look{border-color:var(--acc);background:var(--acc2)}
+.k.sel{border-color:var(--ok);box-shadow:inset 0 0 0 4px var(--ok)}
+.k svg{width:2.2em;height:2.2em;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* Hauptmenü */
+#menu .grid{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:1.2vmin}
+#menu .k{font-size:clamp(18px,3vmin,30px)}
+#menu .k svg{width:3.4em;height:3.4em}
+.bar{display:flex;gap:1.2vmin;align-items:stretch;min-height:clamp(64px,11vh,96px)}
+.bar .k{font-size:clamp(15px,2.2vmin,22px);min-width:clamp(80px,11vw,140px)}
+.title{flex:1;display:flex;align-items:center;font-size:clamp(20px,3.2vmin,32px);font-weight:800;padding:0 10px}
+/* Talker */
+#txt{flex:1;overflow:auto!important;background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:10px 14px;font-size:clamp(22px,3.6vmin,40px);font-weight:600;overflow:hidden;display:flex;align-items:center;white-space:pre-wrap;word-break:break-word;line-height:1.15}
+#txt .cur{display:inline-block;width:3px;height:1.1em;background:var(--acc);margin-left:2px;vertical-align:-3px;animation:bl 1s steps(1) infinite}
+@keyframes bl{50%{opacity:0}}
+#kb{flex:1;display:flex;flex-direction:column;gap:1vmin}
+.kr{flex:1;display:flex;gap:1vmin}
+.kr .k{flex:1;font-size:clamp(22px,4vmin,40px)}
+.k .h{font-size:clamp(11px,1.6vmin,16px);font-weight:500;color:var(--mute);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.k.w2{flex:2}.k.w4{flex:4}.k.fn{font-size:clamp(14px,2.2vmin,22px)!important;background:var(--acc2)}
+/* Sätze, Umfeld */
+.cols{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.2fr);gap:1.2vmin}
+.list{display:grid;gap:1vmin;grid-auto-rows:minmax(0,1fr)}
+.list .k{font-size:clamp(16px,2.6vmin,26px)}
+#envg{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:1.2vmin}
+#envg .k{font-size:clamp(17px,2.8vmin,28px)}
+.note{font-size:14px;color:var(--mute);padding:0 6px}
+/* Kalibrierung */
+#cal .body{flex:1;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2vmin}
+#dist{width:46px;border-radius:12px;background:linear-gradient(var(--warn) 0 22%,var(--ok) 22% 78%,var(--warn) 78%);position:relative;border:2px solid var(--line)}
+#dist i{position:absolute;left:-6px;right:-6px;height:6px;border-radius:3px;background:var(--ink);top:50%}
+#calbtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:1.2vmin}
+#calbtns .k{font-size:clamp(16px,2.6vmin,26px)}
+#calres{display:none;grid-template-rows:minmax(0,1fr) auto;gap:1.2vmin}
+#calres svg{width:100%;height:100%;background:var(--panel);border:2px solid var(--line);border-radius:14px}
+/* Einstellungen */
+#set .body{flex:1;overflow:auto;background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:14px 18px;-webkit-user-select:text;user-select:text}
+#set fieldset{border:0;border-top:1px solid var(--line);padding:10px 0;margin:0}
+#set legend{font-weight:800;padding:0 4px 0 0}
+#set label{display:flex;gap:10px;align-items:center;margin:8px 0;flex-wrap:wrap}
+#set input[type=range]{flex:1;min-width:180px}
+#set select{font-size:16px;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+/* Overlays */
+.ov{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;padding:2vmin;gap:1.2vmin;background:var(--bg)}
+.ov.on{display:flex}
+#quick .list{flex:1;grid-template-columns:repeat(3,minmax(0,1fr))}
+#alert{background:var(--warn);color:#fff;align-items:center;justify-content:center;text-align:center}
+#alert .big{font-size:clamp(40px,9vmin,110px);font-weight:800;line-height:1}
+#alert .sub{font-size:clamp(20px,4vmin,40px);max-width:26ch}
+.holdb{margin-top:4vh;border:3px solid rgba(255,255,255,.7);background:none;color:#fff;border-radius:16px;padding:16px 28px;font-size:20px;position:relative;overflow:hidden}
+.holdb i{position:absolute;left:0;bottom:0;height:5px;width:0;background:#fff}
+.holdb.on i{width:100%;transition:width 1s linear}
+#pause{align-items:center;justify-content:center;text-align:center;background:rgba(15,19,23,.92);color:#fff}
+#pause .k{width:min(60vw,520px);height:30vh;font-size:clamp(24px,4.4vmin,44px);color:var(--ink)}
+#start{z-index:50;align-items:center;justify-content:center;text-align:center;overflow:auto}
+#start h1{font-size:clamp(30px,5vw,48px);margin:0 0 8px}
+#start p,#start li{max-width:64ch;text-align:left;margin:6px auto}
+#start ul{max-width:64ch;margin:8px auto;padding-left:1.2em}
+.go{background:var(--acc);color:#fff;border:0;border-radius:14px;padding:16px 30px;font-size:21px;font-weight:700;margin:14px 6px 0}
+.go.sec{background:none;color:var(--ink);border:2px solid var(--line)}
+#err{color:#c0392b;font-weight:600;max-width:60ch}
+/* Blickpunkt */
+#gaze{position:fixed;left:0;top:0;z-index:60;pointer-events:none;display:none;transform:translate(-50%,-50%)}
+#gaze.c1{width:44px;height:44px;border-radius:50%;border:4px solid var(--acc);background:rgba(10,102,194,.12)}
+#gaze.c2{width:16px;height:16px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 3px #fff}
+#eyeoff{position:fixed;right:14px;top:10px;z-index:61;display:none;color:var(--warn)}
+#eyeoff svg{width:44px;height:44px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}
+#toast{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:62;background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;font-size:16px;display:none;max-width:90vw;text-align:center}
+#calov{position:fixed;inset:0;z-index:55;background:var(--bg);display:none}
+#calov.on{display:block}
+#cdot{position:absolute;width:6vmin;height:6vmin;margin:-3vmin 0 0 -3vmin;border-radius:50%;background:var(--acc);box-shadow:0 0 0 1.4vmin var(--acc2);transition:left .45s,top .45s}
+#cdot::after{content:"";position:absolute;inset:38%;border-radius:50%;background:#fff}
+#cmsg{position:absolute;left:0;right:0;bottom:4vh;text-align:center;color:var(--mute);font-size:clamp(18px,3vmin,28px)}
+#calov .tgt{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;border:3px solid var(--mute)}
+@media(prefers-reduced-motion:reduce){#txt .cur{animation:none}#cdot{transition:none}}
+</style>
+</head>
+<body>
+<div id="wrap">
+<main id="main">
+
+<section class="scr on" id="menu">
+  <div class="bar"><div class="title">Hauptmenü</div></div>
+  <div class="grid">
+    <button class="k" data-k="go" data-v="talk"><svg viewBox="0 0 24 24"><path d="M4 5h16v10H9l-5 4z"/></svg>Sprechen</button>
+    <button class="k" data-k="go" data-v="phr"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Sätze</button>
+    <button class="k" data-k="go" data-v="env"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/></svg>Umfeldkontrolle</button>
+    <button class="k" data-k="alarm" data-v="Bitte komm zu mir, ich brauche Hilfe."><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></svg>Pflege rufen</button>
+    <button class="k" data-k="go" data-v="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Einstellungen</button>
+    <button class="k" data-k="go" data-v="cal"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/></svg>Eyetracking-Kalibrierung</button>
+    <button class="k" data-k="pause"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg>Pause</button>
+    <button class="k" data-k="go" data-v="info"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>Info</button>
+  </div>
+</section>
+
+<section class="scr" id="talk">
+  <div class="bar">
+    <button class="k fn" data-k="go" data-v="menu">☰ Hauptmenü</button>
+    <div id="txt"></div>
+    <button class="k fn" data-k="say" style="min-width:clamp(100px,13vw,160px)"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>Aussprechen</button>
+  </div>
+  <div class="bar" style="min-height:clamp(54px,9vh,80px)">
+    <button class="k fn" data-k="del">⌫ Löschen</button>
+    <button class="k fn" data-k="delw">Wort löschen</button>
+    <button class="k fn" data-k="clr">Alles löschen</button>
+    <button class="k fn" data-k="shift" id="shiftk">⇧ Groß</button>
+    <button class="k fn" data-k="sug" data-i="0" style="flex:1"></button>
+    <button class="k fn" data-k="sug" data-i="1" style="flex:1"></button>
+  </div>
+  <div id="kb"></div>
+</section>
+
+<section class="scr" id="phr">
+  <div class="bar"><button class="k fn" data-k="go" data-v="menu">☰ Hauptmenü</button><div class="title">Sätze</div><button class="k fn" data-k="editphr">Editieren</button></div>
+  <div class="cols"><div class="list" id="cats"></div><div class="list" id="sents"></div></div>
+</section>
+
+<section class="scr" id="env">
+  <div class="bar"><button class="k fn" data-k="go" data-v="menu">☰ Hauptmenü</button><div class="title">Umfeldkontrolle</div></div>
+  <div id="envg"></div>
+  <div class="note">Ohne Infrarot-/Funk-Zubehör schaltet das iPad die Geräte nicht selbst – es ruft laut die Pflege mit der genauen Bitte.</div>
+</section>
+
+<section class="scr" id="cal">
+  <div class="bar"><button class="k fn" data-k="go" data-v="menu">☰ Hauptmenü</button><div class="title">Eyetracking-Kalibrierung</div></div>
+  <div class="body">
+    <div id="dist" title="Abstand"><i></i></div>
+    <div id="calbtns">
+      <button class="k" data-k="cal" data-v="1">Schnelle 1-Punkt-Kalibrierung</button>
+      <button class="k" data-k="cal" data-v="9">Kalibrierung mit 9 Punkten<span class="h">empfohlen für die Ersteinrichtung</span></button>
+      <button class="k" data-k="cal" data-v="5">Kalibrierung mit 5 Punkten</button>
+      <button class="k" data-k="go" data-v="menu">Zurück</button>
+    </div>
+    <div id="calres">
+      <svg id="calsvg"></svg>
+      <div class="bar">
+        <button class="k fn" data-k="caltest">Testen</button>
+        <button class="k fn" data-k="calok">Neue Kalibrierung übernehmen</button>
+        <button class="k fn" data-k="calold">Zurück zur vorherigen Kalibrierung</button>
+      </div>
+    </div>
+  </div>
+  <div class="note" id="distnote">Abstand: Balken links soll im grünen Bereich sein.</div>
+</section>
+
+<section class="scr" id="set">
+  <div class="bar"><button class="k fn" data-k="go" data-v="menu">☰ Hauptmenü</button><div class="title">Einstellungen</div></div>
+  <div class="body" id="setbody"></div>
+</section>
+
+<section class="scr" id="info">
+  <div class="bar"><button class="k fn" data-k="go" data-v="menu">☰ Hauptmenü</button><div class="title">Info</div></div>
+  <div class="body" style="flex:1;background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:18px;overflow:auto;-webkit-user-select:text;user-select:text">
+    <p><b>Augen-Talker</b> – selbstgebaute Kommunikationshilfe für das iPad, im Bedienablauf angelehnt an augengesteuerte Talker (Hauptmenü, Sprechen, Sätze, Umfeldkontrolle, Komfort- und Poweruser-Methode).</p>
+    <p>Die Augensteuerung läuft über die Frontkamera des iPads. Sie ist ungenauer als ein eingebauter Eyetracker – deshalb sind die Tasten groß, der Blick „rastet“ auf die nächste Taste ein, und die Komfort-Methode (erst auswählen, dann bestätigen) ist voreingestellt.</p>
+    <p>Alternative: iPad-Einstellungen → Bedienungshilfen → Augensteuerung einschalten und hier unter Einstellungen „Eingabe: Tippen / iPad-Augensteuerung“ wählen.</p>
+    <p>Kein zugelassenes Medizinprodukt. Alle Daten (Texte, gelernte Wörter, Einstellungen) bleiben auf diesem iPad.</p>
+  </div>
+</section>
+
+</main>
+<button id="trigger" data-k="trigger">AUSLÖSEN</button>
+</div>
+
+<div class="ov" id="quick">
+  <div class="bar"><div class="title">Kurzantworten</div><button class="k fn" data-k="closequick">Schließen</button></div>
+  <div class="list" id="quickl"></div>
+</div>
+
+<div class="ov" id="alert">
+  <div class="big" id="alw"></div><div class="sub" id="als"></div>
+  <button class="holdb" id="aldone">Erledigt – 1 Sekunde gedrückt halten<i></i></button>
+</div>
+
+<div class="ov" id="pause">
+  <p style="font-size:22px">Augensteuerung pausiert</p>
+  <button class="k" data-k="resume">Weiter<span class="h">3 Sekunden ansehen oder tippen</span></button>
+</div>
+
+<div id="calov"><div id="cdot"></div><div id="cmsg">Bitte auf den Punkt schauen</div></div>
+
+<div class="ov" id="start">
+  <h1>Augen-Talker</h1>
+  <p>Kommunikation mit den Augen auf dem iPad: Sprechen mit Tastatur und Wortvorschlägen, fertige Sätze, Umfeldkontrolle und Pflege rufen – aufgebaut wie ein augengesteuerter Talker.</p>
+  <ul>
+    <li>iPad quer auf einen Ständer, Kamera auf Augenhöhe, ca. 40–60 cm Abstand, Licht von vorne.</li>
+    <li>Lautstärke hoch, Stummschalter aus, Automatische Sperre „Nie“.</li>
+    <li>Beim ersten Start folgt eine 9-Punkte-Kalibrierung (ca. 20 Sekunden).</li>
+  </ul>
+  <div>
+    <button class="go" id="go">Mit Augensteuerung starten</button>
+    <button class="go sec" id="gotouch">Nur mit Tippen / iPad-Augensteuerung</button>
+  </div>
+  <p id="err"></p>
+</div>
+
+<div id="gaze"></div>
+<div id="eyeoff" aria-label="Augen nicht erkannt"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/></svg></div>
+<div id="toast"></div>
+<video id="vid" playsinline webkit-playsinline muted autoplay style="position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none"></video>
+
+<script type="module">
+{
+const $=id=>document.getElementById(id);
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const mean=a=>a.reduce((s,v)=>s+v,0)/a.length,sd=a=>{const m=mean(a);return Math.sqrt(mean(a.map(v=>(v-m)**2)))};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+
+/* ================= Einstellungen & Daten ================= */
+const DEF={method:'comfort',dwellUi:1.5,dwellKey:1.0,preview:true,cursor:'c1',stab:'mittel',layout:'qwertz',voice:'',rate:1,speakWords:false,input:'camera',snap:50,repeat:20};
+const PHR={
+ 'Bedürfnisse':['Bitte umlagern.','Ich möchte essen.','Ich möchte trinken.','Bitte zudecken.','Bitte abdecken.','Bitte das Fenster öffnen.','Bitte das Fenster schließen.','Bitte meine Augen reiben.','Bitte den Fernseher einschalten.','Bitte den Fernseher ausschalten.'],
+ 'Körper & Pflege':['Ich habe Schmerzen.','Mir ist kalt.','Mir ist warm.','Bitte absaugen.','Ich muss zur Toilette.','Bitte das Kissen richten.','Es juckt mich.','Ich bekomme schlecht Luft.'],
+ 'Gefühle':['Mir geht es gut.','Ich bin müde.','Ich habe Angst.','Ich bin traurig.','Ich hab dich lieb.','Danke.'],
+ 'Gespräch':['Ja.','Nein.','Ich weiß es nicht.','Moment bitte, ich schreibe.','Bitte noch einmal wiederholen.','Bitte frag mich etwas anderes.']};
+const QUICK=['Ja','Nein','Weiß nicht','Moment bitte','Danke','Bitte warten – ich schreibe noch','Bitte wiederholen','Vielleicht','Später'];
+const ENV=[['Fernseher an / aus','Bitte den Fernseher an- oder ausschalten.'],['Fernseher lauter','Bitte den Fernseher lauter machen.'],['Fernseher leiser','Bitte den Fernseher leiser machen.'],['Anderer Sender','Bitte einen anderen Sender einstellen.'],
+ ['Fenster auf / zu','Bitte das Fenster öffnen oder schließen.'],['Licht an / aus','Bitte das Licht an- oder ausmachen.'],['Bett hoch','Bitte das Kopfteil hochstellen.'],['Bett runter','Bitte das Kopfteil runterstellen.']];
+const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||'null');return v??d}catch(e){return d}};
+const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let S=Object.assign({},DEF,load('tk_set',{}));
+let phrases=load('tk_phr',null)||JSON.parse(JSON.stringify(PHR));
+let lexU=load('tk_lex',{}),bigr=load('tk_bi',{});
+const saveS=()=>store('tk_set',S);
+
+/* ================= Wortvorhersage ================= */
+const BASE_WORDS=`ich die und der nicht das ist zu du es mir ein sie mich bitte wir was ja nein auch mit auf so hier noch wie mal dich den dem eine sein bin hast hat haben habe kann kannst können möchte will willst gerne gern danke schon jetzt heute morgen später gleich bald immer wieder nur sehr gut schlecht viel mehr wenig etwas nichts alles warum wann wo wer welche welcher bei von für aus nach vor über unter um an im in am zum zur ins ob oder aber wenn dass weil denn dann also doch eigentlich vielleicht wirklich ganz genau richtig falsch neu alt groß klein lang kurz warm kalt heiß müde wach traurig froh glücklich lieb liebe Schatz Mama Papa Kinder Kind Sohn Tochter Enkel Frau Mann Bruder Schwester Freund Freunde Familie Arzt Ärztin Pflege Schwester Pfleger Physio Therapie Termin Besuch Telefon anrufen Handy Nachricht schreiben lesen hören sehen sprechen sagen fragen antworten verstehen weiß wissen denke denken glaube meine meinst brauche brauchst brauchen gib geben hol holen bring bringen mach machen tun lass lassen komm kommen geh gehen bleib bleiben warte warten hilf helfen helfe Hilfe sofort schnell langsam leise laut ruhig Ruhe Pause schlafen Schlaf aufstehen liegen sitzen umlagern lagern drehen links rechts oben unten Kopf Nacken Hals Schulter Arm Arme Hand Hände Finger Bein Beine Fuß Füße Rücken Bauch Brust Po Haut Augen Auge Mund Nase Ohr Ohren Zähne Lippen Zunge Schmerzen Schmerz weh tut juckt kribbelt drückt brennt Luft atmen Atemnot absaugen Schleim husten Maske Beatmung Sauerstoff Toilette Urin Stuhl Windel waschen duschen Zähne putzen rasieren Haare kämmen eincremen Creme Salbe Tropfen Medikament Medikamente Tablette Spritze Fieber Durst Hunger essen trinken Wasser Saft Tee Kaffee Milch Bier Wein Suppe Brot Joghurt Pudding Eis Obst Banane Apfel Sondennahrung Sonde Strohhalm Becher Glas Löffel kalt warm Decke Kissen zudecken abdecken Socken Pullover Jacke Bett Rollstuhl Stuhl Sessel Fenster Tür Licht Lampe Heizung Fernseher Radio Musik Film Nachrichten Fußball Sender lauter leiser an aus auf zu öffnen schließen einschalten ausschalten Brille Uhr Zeitung Buch Tablet iPad Computer Internet Garten draußen drinnen Balkon Sonne Regen Wetter Spaziergang raus Haus Wohnung Zimmer Küche Bad Wohnzimmer Schlafzimmer Auto Geld Post Brief Rechnung Bank Versicherung Krankenkasse Rezept Apotheke Krankenhaus Klinik Montag Dienstag Mittwoch Donnerstag Freitag Samstag Sonntag Uhr Stunde Minute Tag Woche Monat Jahr Abend Nacht Mittag früh spät Geburtstag Weihnachten Urlaub Angst Sorge Sorgen Freude Spaß lachen weinen wütend ärgerlich genervt einsam allein zusammen bei mir dir uns euch ihnen ihm ihr sein seine ihre unser unsere mein meinen meinem meiner dein deine deinen bitte bitte danke Entschuldigung entschuldige tut leid Hallo Tschüss gute Nacht guten Morgen Tag Abend wie geht's geht es dir mir gut okay ok genug weiter fertig noch nicht nochmal wiederholen falsch verstanden richtig verstanden Moment warte Augenblick`;
+const baseRank={};BASE_WORDS.split(/\s+/).forEach((w,i)=>{if(w&&!(w.toLowerCase() in baseRank))baseRank[w.toLowerCase()]={w,r:i}});
+const baseList=Object.values(baseRank);
+function suggest(prefix,prev,n){
+  const p=prefix.toLowerCase(),out=new Map();
+  const score=(w,s)=>{const k=w.toLowerCase();if(k===p||k.length<=p.length&&p)return;const c=out.get(k);if(!c||c.s<s)out.set(k,{w,s})};
+  if(!p&&prev){const b=bigr[prev.toLowerCase()];if(b)Object.entries(b).forEach(([w,c])=>score(lexU[w]?.w||w,100+c*10))}
+  Object.entries(lexU).forEach(([k,v])=>{if(k.startsWith(p))score(v.w,50+v.c*5)});
+  for(const b of baseList){if(b.w.toLowerCase().startsWith(p))score(b.w,40-b.r/20)}
+  return[...out.values()].sort((a,b)=>b.s-a.s).slice(0,n).map(x=>x.w);
+}
+function learn(text){const ws=text.match(/[A-Za-zÄÖÜäöüß]+/g)||[];let prev=null;
+  ws.forEach(w=>{const k=w.toLowerCase();if(k.length>1){lexU[k]={w:lexU[k]?.w||w,c:(lexU[k]?.c||0)+1};
+    if(prev){bigr[prev]=bigr[prev]||{};bigr[prev][k]=(bigr[prev][k]||0)+1}}prev=k});
+  store('tk_lex',lexU);store('tk_bi',bigr)}
+
+/* ================= Sprache & Ton ================= */
+let actx=null;
+function beep(f=880,n=1){if(!actx)return;try{for(let i=0;i<n;i++){const t=actx.currentTime+i*.22,g=actx.createGain(),o=actx.createOscillator();o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.3,t+.02);g.gain.linearRampToValueAtTime(0,t+.18);o.connect(g).connect(actx.destination);o.start(t);o.stop(t+.2)}}catch(e){}}
+const EMO={'😀':'lacht','😢':'traurig','❤️':'Herz','👍':'Daumen hoch','👎':'Daumen runter','😴':'müde','😡':'wütend','🙏':'bitte','😘':'Kuss','😂':'lacht laut','🤔':'nachdenklich','😷':'krank','🥤':'Getränk','🍽️':'Essen','🛏️':'Bett','📺':'Fernseher','☀️':'Sonne','🌙':'Nacht','👋':'Hallo','✅':'erledigt'};
+function speak(txt){if(!('speechSynthesis' in window)||!txt.trim())return;try{for(const[e,w]of Object.entries(EMO))txt=txt.split(e).join(' '+w+' ');
+  const busy=speechSynthesis.speaking||speechSynthesis.pending;if(busy)speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(txt);u.lang='de-DE';u.rate=S.rate;const vs=speechSynthesis.getVoices();const v=vs.find(v=>v.name===S.voice)||vs.find(v=>v.lang&&v.lang.toLowerCase().startsWith('de'));if(v)u.voice=v;
+  busy?setTimeout(()=>speechSynthesis.speak(u),150):speechSynthesis.speak(u)}catch(e){}}
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3200)}
+
+/* ================= Bildschirme ================= */
+let screen='menu',overlay=null;
+function go(s){screen=s;document.querySelectorAll('.scr').forEach(e=>e.classList.toggle('on',e.id===s));
+  if(s==='talk')renderTalk();if(s==='phr')renderPhr();if(s==='env')renderEnv();if(s==='set')renderSet();if(s==='cal')showCalButtons();
+  clearFocus();refreshTargets()}
+function openOv(id){overlay=id;$(id).classList.add('on');refreshTargets()}
+function closeOv(){if(overlay)$(overlay).classList.remove('on');overlay=null;refreshTargets()}
+
+/* ---------- Sprechen ---------- */
+let text='',shift=false,view='abc';
+const ROWS={qwertz:['qwertzuiopü','asdfghjklöä','yxcvbnmß'],abc:['abcdefghij','klmnopqrst','uvwxyzäöüß']};
+const SYM=['1234567890','-/:;()€&@"','.,?!\'+=%#'];
+const EMOJI=Object.keys(EMO);
+const curWord=()=>(text.match(/[^\s]*$/)||[''])[0];
+const prevWord=()=>{const m=text.match(/([A-Za-zÄÖÜäöüß]+)[^A-Za-zÄÖÜäöüß]*\s[^\s]*$/);return m?m[1]:null};
+const sentenceStart=()=>/(^|[.!?]\s+)$/.test(text.slice(0,text.length-curWord().length));
+function renderTxt(){$('txt').innerHTML=esc(text)+'<span class="cur"></span>';const t=$('txt');t.scrollTop=t.scrollHeight}
+function renderTalk(){
+  renderTxt();$('shiftk').classList.toggle('sel',shift);
+  const pre=curWord(),sg=suggest(pre,prevWord(),2);
+  document.querySelectorAll('[data-k=sug]').forEach((b,i)=>{b.textContent=sg[i]?'→ '+sg[i]:'';b.dataset.v=sg[i]||'';b.disabled=!sg[i]});
+  const kb=$('kb');let h='';
+  if(view==='abc'){ROWS[S.layout].forEach(r=>{h+='<div class="kr">'+[...r].map(c=>{const up=(shift||sentenceStart())&&!pre?c.toUpperCase():c;
+      const hint=S.preview?(suggest(pre+c,null,1)[0]||''):'';return`<button class="k" data-k="ch" data-v="${esc(c)}" data-w="${esc(hint)}">${esc(up)}${hint?`<span class="h">${esc(hint)}</span>`:''}</button>`}).join('')+'</div>'})}
+  else if(view==='sym')SYM.forEach(r=>{h+='<div class="kr">'+[...r].map(c=>`<button class="k" data-k="ch" data-v="${esc(c)}">${esc(c)}</button>`).join('')+'</div>'});
+  else{for(let i=0;i<EMOJI.length;i+=7)h+='<div class="kr">'+EMOJI.slice(i,i+7).map(c=>`<button class="k" data-k="ch" data-v="${c}">${c}<span class="h">${EMO[c]}</span></button>`).join('')+'</div>'}
+  h+=`<div class="kr"><button class="k fn w2" data-k="quick">Kurzantworten</button><button class="k fn" data-k="view">${view==='abc'?'123 / 😀':view==='sym'?'😀':'ABC'}</button>
+    <button class="k fn" data-k="ch" data-v=",">,</button><button class="k fn w4" data-k="ch" data-v=" ">Leertaste</button><button class="k fn" data-k="ch" data-v=".">.</button><button class="k fn" data-k="ch" data-v="?">?</button></div>`;
+  kb.innerHTML=h;refreshTargets();
+}
+function typeChar(c){
+  if(c===' '){const w=curWord();text+=' ';if(w){learn(w);if(S.speakWords)speak(w)}}
+  else{const up=(shift||sentenceStart())&&!curWord()&&/[a-zäöü]/.test(c);text+=up?c.toUpperCase():c;shift=false}
+  renderTalk()}
+function typeWord(w){if(!w)return;const pre=curWord();let ww=w;if(sentenceStart()||shift)ww=w[0].toUpperCase()+w.slice(1);
+  text=text.slice(0,text.length-pre.length)+ww+' ';shift=false;learn(ww);if(S.speakWords)speak(ww);renderTalk()}
+function delChar(){text=[...text].slice(0,-1).join('');renderTalk()}
+function delWord(){text=text.replace(/\S*\s*$/,'');renderTalk()}
+function sayAll(){if(text.trim()){speak(text);learn(text)}}
+
+/* ---------- Sätze ---------- */
+let cat=Object.keys(phrases)[0],editing=false;
+function renderPhr(){
+  if(!(cat in phrases))cat=Object.keys(phrases)[0];
+  $('cats').innerHTML=Object.keys(phrases).map(c=>`<button class="k${c===cat?' sel':''}" data-k="cat" data-v="${esc(c)}">${esc(c)}</button>`).join('');
+  $('sents').style.gridTemplateColumns=phrases[cat].length>6?'repeat(2,minmax(0,1fr))':'1fr';
+  $('sents').innerHTML=phrases[cat].map((p,i)=>`<button class="k" data-k="sent" data-v="${i}">${esc(p)}</button>`).join('');
+  refreshTargets()}
+function editPhr(){ // Bearbeiten für Angehörige: einfaches Textfeld-Dialogfenster
+  const box=$('sents');box.style.gridTemplateColumns='1fr';
+  box.innerHTML=`<div style="background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:12px;-webkit-user-select:text;user-select:text;overflow:auto">
+   <p class="note">Ein Satz pro Zeile. Kategorie „${esc(cat)}“. Neue Kategorie: Namen unten eintragen.</p>
+   <textarea id="ptx" style="width:100%;height:40vh;font-size:16px;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)">${esc(phrases[cat].join('\n'))}</textarea>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><input id="pcat" placeholder="Neue Kategorie" style="font-size:16px;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);flex:1">
+   <button class="go" id="psave" style="margin:0">Speichern</button><button class="go sec" id="pdel" style="margin:0">Kategorie löschen</button></div></div>`;
+  $('psave').onclick=()=>{phrases[cat]=$('ptx').value.split('\n').map(s=>s.trim()).filter(Boolean);const n=$('pcat').value.trim();if(n&&!phrases[n]){phrases[n]=[];cat=n}store('tk_phr',phrases);renderPhr()};
+  $('pdel').onclick=()=>{if(Object.keys(phrases).length>1){delete phrases[cat];store('tk_phr',phrases);renderPhr()}};
+  refreshTargets()}
+
+/* ---------- Umfeld ---------- */
+function renderEnv(){$('envg').innerHTML=ENV.map(([l],i)=>`<button class="k" data-k="env" data-v="${i}">${esc(l)}</button>`).join('');refreshTargets()}
+
+/* ---------- Kurzantworten ---------- */
+$('quickl').innerHTML=QUICK.map(q=>`<button class="k" data-k="q" data-v="${esc(q)}">${esc(q)}</button>`).join('');
+
+/* ---------- Alarm (Pflege rufen / Umfeld) ---------- */
+let alT=null;
+function alarm(big,sub){$('alw').textContent=big;$('als').textContent=sub;openOv('alert');
+  const ring=()=>{beep(880,3);setTimeout(()=>speak(sub),750)};ring();clearInterval(alT);if(S.repeat>0)alT=setInterval(ring,S.repeat*1000)}
+function holdBtn(el,fn){let t=null;const st=e=>{e.preventDefault();el.classList.add('on');t=setTimeout(()=>{en();fn()},1000)},en=()=>{clearTimeout(t);el.classList.remove('on')};
+  el.addEventListener('pointerdown',st);['pointerup','pointerleave','pointercancel'].forEach(n=>el.addEventListener(n,en))}
+holdBtn($('aldone'),()=>{clearInterval(alT);try{speechSynthesis.cancel()}catch(e){}closeOv()});
+
+/* ---------- Pause ---------- */
+let paused=false;
+function setPause(p){paused=p;p?openOv('pause'):closeOv()}
+
+/* ================= Aktionen ================= */
+function act(el){const k=el.dataset.k,v=el.dataset.v;beep(1200);
+  switch(k){
+   case'go':go(v);break;
+   case'ch':typeChar(v);break;
+   case'chw':typeWord(el.dataset.w);break;
+   case'sug':typeWord(v);break;
+   case'del':delChar();break;case'delw':delWord();break;case'clr':text='';renderTalk();break;
+   case'shift':shift=!shift;renderTalk();break;
+   case'say':sayAll();break;
+   case'view':view=view==='abc'?'sym':view==='sym'?'emo':'abc';renderTalk();break;
+   case'quick':openOv('quick');break;case'closequick':closeOv();break;
+   case'q':speak(v);closeOv();break;
+   case'cat':cat=v;renderPhr();break;
+   case'sent':speak(phrases[cat][+v]);break;
+   case'editphr':editPhr();break;
+   case'env':alarm(ENV[+v][0],ENV[+v][1]);break;
+   case'alarm':alarm('Pflege rufen',v);break;
+   case'pause':setPause(true);break;case'resume':setPause(false);break;
+   case'cal':runCal(+v);break;case'caltest':calTest();break;case'calok':calAccept();break;case'calold':calRevert();break;
+  }}
+document.addEventListener('click',e=>{const el=e.target.closest('[data-k]');if(!el||el.disabled)return;if(el.dataset.k==='trigger'){if(focusEl)act(focusEl),clearFocus();return}act(el)});
+
+/* ================= Blick-Zielsuche & Verweilen ================= */
+let targets=[];
+function refreshTargets(){requestAnimationFrame(()=>{const root=overlay?$(overlay):document;
+  targets=[...root.querySelectorAll('[data-k]')].filter(e=>e.id!=='trigger'&&!e.disabled&&e.offsetParent!==null&&(overlay||!e.closest('.ov'))).map(e=>({e,r:e.getBoundingClientRect()}));
+  if(!overlay&&S.method==='comfort'&&S.input==='camera'){const t=$('trigger');targets.push({e:t,r:t.getBoundingClientRect()})}})}
+addEventListener('resize',refreshTargets);
+function hit(x,y){
+  if(paused){const r=$('pause').querySelector('[data-k=resume]');return r}
+  if(cur){const r=cur.getBoundingClientRect(),m=24;if(x>r.left-m&&x<r.right+m&&y>r.top-m&&y<r.bottom+m)return cur}
+  let best=null,bd=Infinity;
+  for(const{e,r}of targets){if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom)return e;
+    const dx=Math.max(r.left-x,0,x-r.right),dy=Math.max(r.top-y,0,y-r.bottom),d=Math.hypot(dx,dy);if(d<bd){bd=d;best=e}}
+  return bd<=S.snap?best:null}
+let cur=null,dwell=0,armed=true,stage=0,focusEl=null;
+const sig=e=>e?e.dataset.k+'|'+(e.dataset.v||'')+'|'+(e.dataset.i||''):'';
+function setP(el,p){if(el)el.style.setProperty('--p',p)}
+function clearFocus(){if(focusEl)focusEl.classList.remove('sel');focusEl=null}
+function leave(){if(cur){cur.classList.remove('look','st2');setP(cur,0);
+  if(stage===1&&cur.dataset.k==='ch'&&S.method==='power')act(cur);} // Poweruser: kurze Verweilzeit erreicht → Buchstabe beim Wegschauen
+  cur=null;dwell=0;stage=0;armed=true}
+function gazeAt(x,y,dt){
+  const el=hit(x,y);
+  if(sig(el)!==sig(cur)){leave();cur=el;if(el)el.classList.add('look')}
+  else if(el&&el!==cur){cur=el;el.classList.add('look');if(stage)el.classList.add('st2')} // gleiche Taste, neu gezeichnet
+  if(!cur||!armed)return;
+  dwell+=dt;
+  const isKey=cur.dataset.k==='ch',T=paused?3:(isKey?S.dwellKey:S.dwellUi);
+  const twoStage=S.method==='power'&&isKey&&cur.dataset.w&&S.preview;
+  if(twoStage){const T2=T*2.2;
+    if(dwell>=T&&stage===0){stage=1;cur.classList.add('st2');beep(1500)}
+    setP(cur,stage?Math.min(1,(dwell-T)/(T2-T)):dwell/T);
+    if(dwell>=T2){const el2=cur;stage=0;armed=false;setP(el2,0);el2.classList.remove('st2');act({dataset:{k:'chw',w:el2.dataset.w}})}
+    return}
+  setP(cur,Math.min(1,dwell/T));
+  if(dwell>=T){const el2=cur;armed=false;setP(el2,0);
+    if(paused||el2.dataset.k==='trigger'||S.method==='power'||overlay==='quick'){if(el2.dataset.k==='trigger'){if(focusEl){const f=focusEl;clearFocus();act(f)}}else act(el2)}
+    else{clearFocus();focusEl=el2;el2.classList.add('sel');beep(1500)}}
+}
+
+/* ================= Kamera-Augensteuerung ================= */
+const vid=$('vid');let lmk=null,model=load('tk_model',null),prevModel=null,newModel=null,camOn=false;
+const BASE='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+async function loadLib(){let mod=null;for(const u of[BASE+'/vision_bundle.mjs',BASE]){try{mod=await import(u);break}catch(e){}}
+  if(!mod)throw new Error('lib');const fs=await mod.FilesetResolver.forVisionTasks(BASE+'/wasm');
+  const opt=d=>({baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',delegate:d},runningMode:'VIDEO',numFaces:1,outputFaceBlendshapes:true});
+  try{return await mod.FaceLandmarker.createFromOptions(fs,opt('GPU'))}catch(e){return await mod.FaceLandmarker.createFromOptions(fs,opt('CPU'))}}
+function feats(lm,bs){
+  const eye=(a,b)=>{const A=lm[a],B=lm[b],cx=(A.x+B.x)/2,cy=(A.y+B.y)/2;
+    const I=[lm[468],lm[473]].sort((p,q)=>Math.hypot(p.x-cx,p.y-cy)-Math.hypot(q.x-cx,q.y-cy))[0];
+    const w=Math.hypot(B.x-A.x,B.y-A.y)||1e-6,ux=(B.x-A.x)/w,uy=(B.y-A.y)/w,dx=I.x-cx,dy=I.y-cy;return[(dx*ux+dy*uy)/w,(-dx*uy+dy*ux)/w]};
+  const r=eye(33,133),l=eye(362,263),s=n=>bs[n]||0,A=lm[33],B=lm[263],N=lm[1],ed=Math.hypot(B.x-A.x,B.y-A.y)||1e-6;
+  return{v:[r[0],r[1],l[0],l[1],(s('eyeLookOutRight')+s('eyeLookInLeft')-s('eyeLookInRight')-s('eyeLookOutLeft'))/2,
+    (s('eyeLookDownLeft')+s('eyeLookDownRight')-s('eyeLookUpLeft')-s('eyeLookUpRight'))/2,(N.x-(A.x+B.x)/2)/ed,(N.y-(A.y+B.y)/2)/ed],
+    blink:(s('eyeBlinkLeft')+s('eyeBlinkRight'))/2,dist:ed}}
+function OE(minC,beta){let x=null,dx=0,t=0;const al=(c,dt)=>1/(1+1/(2*Math.PI*c*dt));
+  return(v,now)=>{if(x===null){x=v;t=now;return v}const dt=Math.max((now-t)/1000,1e-3);t=now;const d=(v-x)/dt;dx+=al(1,dt)*(d-dx);x+=al(minC+beta*Math.abs(dx),dt)*(v-x);return x}}
+const STAB={niedrig:[1.6,.8],mittel:[.9,.6],hoch:[.4,.3]};
+let fx,fy;const resetF=()=>{const[a,b]=STAB[S.stab]||STAB.mittel;fx=OE(a,b);fy=OE(a,b)};resetF();
+function solve(A,b){const n=b.length;A=A.map((r,i)=>[...r,b[i]]);
+  for(let i=0;i<n;i++){let m=i;for(let k=i+1;k<n;k++)if(Math.abs(A[k][i])>Math.abs(A[m][i]))m=k;[A[i],A[m]]=[A[m],A[i]];
+    const p=A[i][i]||1e-9;for(let k=i+1;k<n;k++){const f=A[k][i]/p;for(let j=i;j<=n;j++)A[k][j]-=f*A[i][j]}}
+  const x=Array(n).fill(0);for(let i=n-1;i>=0;i--){let s=A[i][n];for(let j=i+1;j<n;j++)s-=A[i][j]*x[j];x[i]=s/(A[i][i]||1e-9)}return x}
+function fit(X,Y,lamF){const d=X[0].length,mu=[],sg=[];for(let j=0;j<d;j++){const c=X.map(r=>r[j]);mu[j]=mean(c);sg[j]=sd(c)||1}
+  const Z=X.map(r=>[1,...r.map((v,j)=>(v-mu[j])/sg[j])]),p=d+1,lam=lamF*X.length;
+  const A=Array.from({length:p},(_,i)=>Array.from({length:p},(_,j)=>Z.reduce((s,z)=>s+z[i]*z[j],0)+(i===j&&i>0?lam:0)));
+  const W=[0,1].map(o=>solve(A,Array.from({length:p},(_,i)=>Z.reduce((s,z,n)=>s+z[i]*Y[n][o],0))));return{mu,sg,W,off:[0,0]}}
+function predict(m,v){const z=[1,...v.map((x,j)=>(x-m.mu[j])/m.sg[j])];return[0,1].map(o=>z.reduce((s,q,i)=>s+q*m.W[o][i],0)+m.off[o])}
+function robust(arr){const med=arr[0].map((_,j)=>{const c=arr.map(a=>a[j]).sort((a,b)=>a-b);return c[c.length>>1]});const sc=arr[0].map((_,j)=>sd(arr.map(a=>a[j]))||1);
+  return arr.map(a=>[a,a.reduce((s,v,j)=>s+((v-med[j])/sc[j])**2,0)]).sort((a,b)=>a[1]-b[1]).slice(0,Math.max(8,Math.round(arr.length*.75))).map(x=>x[0])}
+
+let calBuf=null,calibrating=false,testing=false,lastF=0,lostT=0,lastTs=0,lastDist=0;
+function loop(){
+  requestAnimationFrame(loop);if(!lmk||vid.readyState<2)return;
+  const now=performance.now();if(now-lastTs<30)return;lastTs=now;
+  let res;try{res=lmk.detectForVideo(vid,now)}catch(e){return}
+  const lm=res.faceLandmarks&&res.faceLandmarks[0],dt=lastF?Math.min((now-lastF)/1000,.2):0;lastF=now;
+  if(!lm){if(!lostT)lostT=now;if(now-lostT>600){$('eyeoff').style.display='block';$('gaze').style.display='none';if(cur&&!calibrating)leave()}return}
+  lostT=0;$('eyeoff').style.display='none';
+  const bs={};((res.faceBlendshapes&&res.faceBlendshapes[0]&&res.faceBlendshapes[0].categories)||[]).forEach(c=>bs[c.categoryName]=c.score);
+  const f=feats(lm,bs);lastDist=f.dist;
+  if(screen==='cal'){const pct=Math.min(1,Math.max(0,(f.dist-.06)/(.26-.06)));$('dist').querySelector('i').style.top=(100-pct*100)+'%'}
+  if(calibrating){if(calBuf&&f.blink<.35)calBuf.push(f.v);return}
+  if(S.input!=='camera'){$('gaze').style.display='none';return}
+  const m=testing&&newModel?newModel:model;
+  if(!m||f.blink>.35)return;
+  const p=predict(m,f.v),x=fx(Math.min(1.1,Math.max(-.1,p[0])),now)*innerWidth,y=fy(Math.min(1.1,Math.max(-.1,p[1])),now)*innerHeight;
+  const g=$('gaze');if(S.cursor==='none'){g.style.display='none'}else{g.className=S.cursor;g.style.display='block';g.style.left=x+'px';g.style.top=y+'px'}
+  if(!testing)gazeAt(x,y,dt);
+}
+
+/* ---------- Kalibrierung ---------- */
+async function collect(x,y,n){const d=$('cdot');d.style.left=x*100+'%';d.style.top=y*100+'%';await wait(1000);calBuf=[];const t0=performance.now();
+  while(calBuf.length<n&&performance.now()-t0<9000)await wait(80);const b=calBuf;calBuf=null;return b}
+const PTS={9:[[.5,.5],[.1,.1],[.5,.1],[.9,.1],[.9,.5],[.9,.9],[.5,.9],[.1,.9],[.1,.5]],5:[[.5,.5],[.1,.1],[.9,.1],[.9,.9],[.1,.9]]};
+let calPer=null;
+async function runCal(n,auto){
+  if(!camOn){toast('Augensteuerung ist aus (Modus „Tippen“)');return}
+  if(calibrating)return;if(n===1&&!model)n=9;
+  calibrating=true;leave();clearFocus();$('calov').classList.add('on');$('cmsg').textContent='Bitte auf den Punkt schauen';speak('Bitte auf den Punkt schauen.');
+  try{
+    if(n===1){const b=await collect(.5,.5,30);if(b.length<8)throw 0;const m=JSON.parse(JSON.stringify(model));m.off=[0,0];const p=robust(b).map(v=>predict(m,v));
+      m.off=[.5-mean(p.map(q=>q[0])),.5-mean(p.map(q=>q[1]))];newModel=m;calPer=[[.5,.5,robust(b)]]}
+    else{const X=[],Y=[],per=[];for(const[x,y]of PTS[n]){let b=await collect(x,y,30);if(b.length<10)b=await collect(x,y,30);if(b.length<10)throw 0;b=robust(b);per.push([x,y,b]);b.forEach(v=>{X.push(v);Y.push([x,y])})}
+      newModel=fit(X,Y,n===9?.02:.08);calPer=per}
+    $('calov').classList.remove('on');calibrating=false;
+    if(auto){calAccept(true);return}
+    if(!model){model=newModel;store('tk_model',model);resetF()} // erste Kalibrierung sofort aktiv, damit der Blick die Knöpfe bedienen kann
+    showCalResult();
+  }catch(e){$('calov').classList.remove('on');calibrating=false;toast('Gesicht nicht erkannt – Licht und Abstand prüfen');}
+}
+function showCalButtons(){$('calbtns').style.display='grid';$('calres').style.display='none';refreshTargets()}
+function showCalResult(){
+  go('cal');$('calbtns').style.display='none';$('calres').style.display='grid';
+  const s=$('calsvg'),W=s.clientWidth||600,H=s.clientHeight||400;let h='',errs=[];
+  calPer.forEach(([x,y,b])=>{const p=b.map(v=>predict(newModel,v)),px=mean(p.map(q=>q[0])),py=mean(p.map(q=>q[1]));errs.push(Math.hypot(px-x,py-y));
+    h+=`<circle cx="${x*W}" cy="${y*H}" r="12" fill="none" stroke="currentColor" stroke-width="3"/><line x1="${x*W}" y1="${y*H}" x2="${px*W}" y2="${py*H}" stroke="#c2410c" stroke-width="3"/><circle cx="${px*W}" cy="${py*H}" r="6" fill="#c2410c"/>`});
+  const e=mean(errs);h+=`<text x="16" y="34" font-size="22" font-weight="700" fill="currentColor">Abweichung: ${Math.round(e*100)} % ${e<.07?'– sehr gut':e<.12?'– gut':'– ungenau, bitte wiederholen'}</text>`;
+  s.innerHTML=h;s.style.color='var(--ink)';refreshTargets()}
+function calAccept(quiet){if(!newModel)return;if(model!==newModel)prevModel=model;model=newModel;newModel=null;store('tk_model',model);resetF();toast(quiet?'Augensteuerung nachjustiert':'Neue Kalibrierung übernommen');go('menu')}
+function calRevert(){newModel=null;if(prevModel){model=prevModel;store('tk_model',model)}toast('Vorherige Kalibrierung bleibt aktiv');showCalButtons()}
+async function calTest(){ // Testansicht: Ziele + Blickpunkt mit neuer Kalibrierung, 10 s
+  testing=true;resetF();const ov=$('calov');ov.classList.add('on');$('cdot').style.display='none';
+  ov.querySelectorAll('.tgt').forEach(t=>t.remove());PTS[9].forEach(([x,y])=>{const t=document.createElement('div');t.className='tgt';t.style.left=x*100+'%';t.style.top=y*100+'%';ov.appendChild(t)});
+  $('cmsg').textContent='Test: Ziele ansehen – der Blickpunkt sollte darauf liegen';const g=$('gaze');const prev=S.cursor;if(prev==='none')S.cursor='c1';
+  await wait(10000);S.cursor=prev;testing=false;ov.classList.remove('on');$('cdot').style.display='';ov.querySelectorAll('.tgt').forEach(t=>t.remove());resetF();showCalResult()}
+
+/* ================= Einstellungen ================= */
+function renderSet(){
+  const vs=('speechSynthesis' in window?speechSynthesis.getVoices():[]).filter(v=>v.lang&&v.lang.toLowerCase().startsWith('de'));
+  const rad=(n,opts)=>opts.map(([v,l])=>`<label><input type="radio" name="${n}" value="${v}"${S[n]===v?' checked':''}> ${l}</label>`).join('');
+  const rng=(n,l,min,max,st,u='s')=>`<label>${l}: <b id="v_${n}">${String(S[n]).replace('.',',')} ${u}</b><input type="range" data-n="${n}" min="${min}" max="${max}" step="${st}" value="${S[n]}"></label>`;
+  $('setbody').innerHTML=`
+  <fieldset><legend>Eingabe</legend>${rad('input',[['camera','Augensteuerung über die iPad-Kamera'],['touch','Tippen / iPad-Augensteuerung (Bedienungshilfen)']])}</fieldset>
+  <fieldset><legend>Auswahl-Methode</legend>${rad('method',[['comfort','Komfort-Methode: Taste ansehen = auswählen, dann „AUSLÖSEN“ ansehen = bestätigen (weniger Fehler)'],['power','Poweruser-Methode: Taste ansehen = sofort ausführen (schneller)']])}</fieldset>
+  <fieldset><legend>Verweilzeit</legend>${rng('dwellUi','Augensteuerung (Menüs, Sätze)',.6,4,.1)}${rng('dwellKey','Tastatur',.4,3,.1)}
+    <p class="note">Poweruser: Auf einer Buchstabentaste kurz verweilen = Buchstabe (beim Wegschauen), länger verweilen = Wortvorschlag aus der Taste.</p></fieldset>
+  <fieldset><legend>Tastatur</legend>${rad('layout',[['qwertz','QWERTZ'],['abc','Alphabetisch (ABC)']])}
+    <label><input type="checkbox" data-c="preview"${S.preview?' checked':''}> Wortvorschau in den Tasten</label>
+    <label><input type="checkbox" data-c="speakWords"${S.speakWords?' checked':''}> Jedes Wort sofort sprechen</label></fieldset>
+  <fieldset><legend>Blickpunkt</legend>${rad('cursor',[['c1','Kreis'],['c2','Punkt'],['none','Kein Cursor']])}
+    ${rad('stab',[['niedrig','Stabilisierung niedrig'],['mittel','Stabilisierung mittel'],['hoch','Stabilisierung hoch (bei Kopfbewegungen)']])}
+    ${rng('snap','Einrasten auf nächste Taste bis',0,120,10,'px')}</fieldset>
+  <fieldset><legend>Stimme</legend><label>Stimme: <select id="voice"><option value="">Standard (Deutsch)</option>${vs.map(v=>`<option${v.name===S.voice?' selected':''}>${esc(v.name)}</option>`).join('')}</select></label>
+    ${rng('rate','Sprechtempo',.6,1.4,.05,'×')}<button class="go sec" id="vtest" style="margin:0">Stimme testen</button></fieldset>
+  <fieldset><legend>Pflege rufen / Umfeld</legend>${rng('repeat','Meldung wiederholen alle',0,60,5)}</fieldset>
+  <fieldset><legend>Gelernte Wörter</legend><p class="note">${Object.keys(lexU).length} eigene Wörter gelernt.</p><button class="go sec" id="lexclr" style="margin:0">Gelernte Wörter löschen</button></fieldset>`;
+  const b=$('setbody');
+  b.querySelectorAll('input[type=radio]').forEach(r=>r.onchange=()=>{S[r.name]=r.value;saveS();applyMode();if(r.name==='stab')resetF()});
+  b.querySelectorAll('input[type=range]').forEach(r=>r.oninput=()=>{const n=r.dataset.n;S[n]=parseFloat(r.value);saveS();$('v_'+n).textContent=String(S[n]).replace('.',',')+' '+(n==='snap'?'px':n==='rate'?'×':'s')});
+  b.querySelectorAll('input[data-c]').forEach(c=>c.onchange=()=>{S[c.dataset.c]=c.checked;saveS()});
+  $('voice').onchange=()=>{S.voice=$('voice').value;saveS()};$('vtest').onclick=()=>speak('Hallo, so klingt meine Stimme.');
+  $('lexclr').onclick=()=>{lexU={};bigr={};store('tk_lex',lexU);store('tk_bi',bigr);renderSet()};
+  refreshTargets()}
+function applyMode(){document.body.classList.toggle('comfort',S.method==='comfort'&&S.input==='camera'&&camOn);clearFocus();refreshTargets()}
+
+/* ================= Start ================= */
+let wl=null;async function wake(){try{if('wakeLock' in navigator&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){wake();if(actx&&actx.resume)actx.resume();if(vid.srcObject&&vid.paused)vid.play().catch(()=>{})}});
+function unlockAudio(){try{actx=new (window.AudioContext||window.webkitAudioContext)();actx.resume&&actx.resume()}catch(e){}
+  try{speechSynthesis.getVoices();const w=new SpeechSynthesisUtterance(' ');w.volume=0;w.lang='de-DE';speechSynthesis.speak(w)}catch(e){}wake()}
+$('gotouch').addEventListener('click',()=>{unlockAudio();S.input='touch';saveS();camOn=false;$('start').classList.remove('on');applyMode();go('menu')});
+$('go').addEventListener('click',async()=>{
+  const err=$('err'),b=$('go');err.textContent='';b.disabled=true;b.textContent='Lädt …';unlockAudio();
+  try{let s;try{s=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720},facingMode:'user'},audio:false})}catch(e1){if(e1&&e1.name==='OverconstrainedError')s=await navigator.mediaDevices.getUserMedia({video:true});else throw e1}vid.srcObject=s;await vid.play()}
+  catch(e){const n=(e&&e.name)||'';err.textContent=(!navigator.mediaDevices||!window.isSecureContext)?'Die Kamera geht nur über eine https-Adresse (z. B. GitHub Pages) in Safari.':n==='NotAllowedError'?'Kamera blockiert: In Safari auf „aA“ in der Adresszeile → Website-Einstellungen → Kamera „Erlauben“, dann neu laden.':'Kamera nicht verfügbar ('+n+').';
+    b.disabled=false;b.textContent='Mit Augensteuerung starten';return}
+  try{lmk=await loadLib()}catch(e){err.textContent='Gesichtserkennung konnte nicht geladen werden – Internetverbindung prüfen.';b.disabled=false;b.textContent='Mit Augensteuerung starten';return}
+  S.input='camera';saveS();camOn=true;$('start').classList.remove('on');applyMode();go('menu');requestAnimationFrame(loop);
+  if(!model){await wait(500);await runCal(9)}else{await wait(500);runCal(1,true)}
+});
+$('start').classList.add('on');
+if(location.hash==='#test')window.__t={gazeAt,setS:(k,v)=>{S[k]=v;applyMode()},cam:v=>{camOn=v;applyMode()},text:()=>text,refreshTargets};
+}
+</script>
+</body>
+</html>
