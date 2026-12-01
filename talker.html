@@ -150,8 +150,8 @@ body.comfort #trigger{width:clamp(80px,9vw,120px)}
     <div id="dist" title="Abstand"><i></i></div>
     <div id="calbtns">
       <button class="k" data-k="cal" data-v="1">Schnelle 1-Punkt-Kalibrierung</button>
-      <button class="k" data-k="cal" data-v="9">Kalibrierung mit 9 Punkten<span class="h">empfohlen für die Ersteinrichtung</span></button>
-      <button class="k" data-k="cal" data-v="5">Kalibrierung mit 5 Punkten</button>
+      <button class="k" data-k="cal" data-v="99">Gründliche Kalibrierung<span class="h">9 Punkte + dem Punkt folgen · am genauesten</span></button>
+      <button class="k" data-k="cal" data-v="9">Kalibrierung mit 9 Punkten</button>
       <button class="k" data-k="go" data-v="menu">Zurück</button>
     </div>
     <div id="calres">
@@ -163,7 +163,7 @@ body.comfort #trigger{width:clamp(80px,9vw,120px)}
       </div>
     </div>
   </div>
-  <div class="note" id="distnote">Abstand: Balken links soll im grünen Bereich sein.</div>
+  <div class="note" id="distnote" style="font-size:18px;font-weight:600">Abstand: Balken links soll im grünen Bereich sein.</div>
 </section>
 
 <section class="scr" id="set">
@@ -208,7 +208,7 @@ body.comfort #trigger{width:clamp(80px,9vw,120px)}
   <ul>
     <li>iPad quer auf einen Ständer, Kamera auf Augenhöhe, ca. 40–60 cm Abstand, Licht von vorne.</li>
     <li>Lautstärke hoch, Stummschalter aus, Automatische Sperre „Nie“.</li>
-    <li>Beim ersten Start folgt eine 9-Punkte-Kalibrierung (ca. 20 Sekunden).</li>
+    <li>Beim ersten Start folgt eine gründliche Kalibrierung (ca. 40 Sekunden): erst 9 Punkte ansehen, dann dem Punkt mit den Augen folgen.</li>
   </ul>
   <div>
     <button class="go" id="go">Mit Augensteuerung starten</button>
@@ -243,6 +243,7 @@ const ENV=[['Fernseher an / aus','Bitte den Fernseher an- oder ausschalten.'],['
 const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||'null');return v??d}catch(e){return d}};
 const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let S=Object.assign({},DEF,load('tk_set',{}));
+if(!S.v2){S.layout='gross';S.snap=Math.max(S.snap,70);S.v2=true;store('tk_set',S)} // große Tasten als Standard
 let phrases=load('tk_phr',null)||JSON.parse(JSON.stringify(PHR));
 let lexU=load('tk_lex',{}),bigr=load('tk_bi',{});
 const saveS=()=>store('tk_set',S);
@@ -283,7 +284,8 @@ function openOv(id){overlay=id;$(id).classList.add('on');refreshTargets()}
 function closeOv(){if(overlay)$(overlay).classList.remove('on');overlay=null;refreshTargets()}
 
 /* ---------- Sprechen ---------- */
-let text='',shift=false,view='abc';
+let text='',shift=false,view='abc',grp=null;
+const GROUPS=['abcde','fghij','klmno','pqrst','uvwxyz','äöüß'];
 const ROWS={qwertz:['qwertzuiopü','asdfghjklöä','yxcvbnmß'],abc:['abcdefghij','klmnopqrst','uvwxyzäöüß']};
 const SYM=['1234567890','-/:;()€&@"','.,?!\'+=%#'];
 const EMOJI=Object.keys(EMO);
@@ -294,9 +296,19 @@ function renderTxt(){$('txt').innerHTML=esc(text)+'<span class="cur"></span>';co
 function renderTalk(){
   renderTxt();$('shiftk').classList.toggle('sel',shift);
   const pre=curWord(),sg=suggest(pre,prevWord(),2);
-  document.querySelectorAll('[data-k=sug]').forEach((b,i)=>{b.textContent=sg[i]?'→ '+sg[i]:'';b.dataset.v=sg[i]||'';b.disabled=!sg[i]});
+  const gross=view==='abc'&&S.layout==='gross';document.querySelectorAll('#talk .bar [data-k=sug]').forEach((b,i)=>{b.textContent=sg[i]?'→ '+sg[i]:'';b.dataset.v=sg[i]||'';b.disabled=!sg[i]||gross;b.style.visibility=gross?'hidden':''});
   const kb=$('kb');let h='';
-  if(view==='abc'){ROWS[S.layout].forEach(r=>{h+='<div class="kr">'+[...r].map(c=>{const up=(shift||sentenceStart())&&!pre?c.toUpperCase():c;
+  if(view==='abc'&&S.layout==='gross'){
+    const hintFor=c=>S.preview?(suggest(pre+c,null,1)[0]||''):'';
+    const cap=c=>(shift||sentenceStart())&&!pre?c.toUpperCase():c;
+    if(grp===null){const sg3=suggest(pre,prevWord(),3);
+      h+='<div class="kr">'+[0,1,2].map(i=>sg3[i]?`<button class="k fn" data-k="sug" data-v="${esc(sg3[i])}" data-i="g${i}" style="font-size:clamp(20px,3.6vmin,36px)!important">${esc(sg3[i])}</button>`:'<div style="flex:1"></div>').join('')+'</div>';
+      for(let r0=0;r0<2;r0++)h+='<div class="kr">'+GROUPS.slice(r0*3,r0*3+3).map((g,i)=>`<button class="k" data-k="grp" data-v="${r0*3+i}" style="font-size:clamp(26px,5vmin,52px);letter-spacing:.08em">${esc(g.toUpperCase())}</button>`).join('')+'</div>';
+    }else{const g=[...GROUPS[grp]];
+      h+='<div class="kr">'+g.slice(0,3).map(c=>{const w=hintFor(c);return`<button class="k" data-k="ch" data-v="${esc(c)}" data-w="${esc(w)}" style="font-size:clamp(34px,7vmin,72px)">${esc(cap(c))}${w?`<span class="h">${esc(w)}</span>`:''}</button>`}).join('')+'</div>';
+      h+='<div class="kr">'+g.slice(3).map(c=>{const w=hintFor(c);return`<button class="k" data-k="ch" data-v="${esc(c)}" data-w="${esc(w)}" style="font-size:clamp(34px,7vmin,72px)">${esc(cap(c))}${w?`<span class="h">${esc(w)}</span>`:''}</button>`}).join('')+`<button class="k fn" data-k="grpback">↩ Zurück</button></div>`}
+  }
+  else if(view==='abc'){ROWS[S.layout].forEach(r=>{h+='<div class="kr">'+[...r].map(c=>{const up=(shift||sentenceStart())&&!pre?c.toUpperCase():c;
       const hint=S.preview?(suggest(pre+c,null,1)[0]||''):'';return`<button class="k" data-k="ch" data-v="${esc(c)}" data-w="${esc(hint)}">${esc(up)}${hint?`<span class="h">${esc(hint)}</span>`:''}</button>`}).join('')+'</div>'})}
   else if(view==='sym')SYM.forEach(r=>{h+='<div class="kr">'+[...r].map(c=>`<button class="k" data-k="ch" data-v="${esc(c)}">${esc(c)}</button>`).join('')+'</div>'});
   else{for(let i=0;i<EMOJI.length;i+=7)h+='<div class="kr">'+EMOJI.slice(i,i+7).map(c=>`<button class="k" data-k="ch" data-v="${c}">${c}<span class="h">${EMO[c]}</span></button>`).join('')+'</div>'}
@@ -307,9 +319,9 @@ function renderTalk(){
 function typeChar(c){
   if(c===' '){const w=curWord();text+=' ';if(w){learn(w);if(S.speakWords)speak(w)}}
   else{const up=(shift||sentenceStart())&&!curWord()&&/[a-zäöü]/.test(c);text+=up?c.toUpperCase():c;shift=false}
-  renderTalk()}
+  grp=null;renderTalk()}
 function typeWord(w){if(!w)return;const pre=curWord();let ww=w;if(sentenceStart()||shift)ww=w[0].toUpperCase()+w.slice(1);
-  text=text.slice(0,text.length-pre.length)+ww+' ';shift=false;learn(ww);if(S.speakWords)speak(ww);renderTalk()}
+  text=text.slice(0,text.length-pre.length)+ww+' ';shift=false;grp=null;learn(ww);if(S.speakWords)speak(ww);renderTalk()}
 function delChar(){text=[...text].slice(0,-1).join('');renderTalk()}
 function delWord(){text=text.replace(/\S*\s*$/,'');renderTalk()}
 function sayAll(){if(text.trim()){speak(text);learn(text)}}
@@ -361,7 +373,8 @@ function act(el){const k=el.dataset.k,v=el.dataset.v;beep(1200);
    case'del':delChar();break;case'delw':delWord();break;case'clr':text='';renderTalk();break;
    case'shift':shift=!shift;renderTalk();break;
    case'say':sayAll();break;
-   case'view':view=view==='abc'?'sym':view==='sym'?'emo':'abc';renderTalk();break;
+   case'grp':grp=+v;renderTalk();break;case'grpback':grp=null;renderTalk();break;
+   case'view':grp=null;view=view==='abc'?'sym':view==='sym'?'emo':'abc';renderTalk();break;
    case'quick':openOv('quick');break;case'closequick':closeOv();break;
    case'q':speak(v);closeOv();break;
    case'cat':cat=v;renderPhr();break;
@@ -405,84 +418,161 @@ function gazeAt(x,y,dt){
   if(twoStage){const T2=T*2.2;
     if(dwell>=T&&stage===0){stage=1;cur.classList.add('st2');beep(1500)}
     setP(cur,stage?Math.min(1,(dwell-T)/(T2-T)):dwell/T);
-    if(dwell>=T2){const el2=cur;stage=0;armed=false;setP(el2,0);el2.classList.remove('st2');act({dataset:{k:'chw',w:el2.dataset.w}})}
+    if(dwell>=T2){const el2=cur;stage=0;armed=false;setP(el2,0);el2.classList.remove('st2');adaptAt(el2);act({dataset:{k:'chw',w:el2.dataset.w}})}
     return}
   setP(cur,Math.min(1,dwell/T));
-  if(dwell>=T){const el2=cur;armed=false;setP(el2,0);
+  if(dwell>=T){const el2=cur;armed=false;setP(el2,0);if(!paused)adaptAt(el2);
     if(paused||el2.dataset.k==='trigger'||S.method==='power'||overlay==='quick'){if(el2.dataset.k==='trigger'){if(focusEl){const f=focusEl;clearFocus();act(f)}}else act(el2)}
     else{clearFocus();focusEl=el2;el2.classList.add('sel');beep(1500)}}
 }
 
 /* ================= Kamera-Augensteuerung ================= */
-const vid=$('vid');let lmk=null,model=load('tk_model',null),prevModel=null,newModel=null,camOn=false;
+const vid=$('vid');let lmk=null,camOn=false;
 const BASE='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 async function loadLib(){let mod=null;for(const u of[BASE+'/vision_bundle.mjs',BASE]){try{mod=await import(u);break}catch(e){}}
   if(!mod)throw new Error('lib');const fs=await mod.FilesetResolver.forVisionTasks(BASE+'/wasm');
-  const opt=d=>({baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',delegate:d},runningMode:'VIDEO',numFaces:1,outputFaceBlendshapes:true});
+  const opt=d=>({baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',delegate:d},runningMode:'VIDEO',numFaces:1,outputFaceBlendshapes:true,outputFacialTransformationMatrixes:true});
   try{return await mod.FaceLandmarker.createFromOptions(fs,opt('GPU'))}catch(e){return await mod.FaceLandmarker.createFromOptions(fs,opt('CPU'))}}
-function feats(lm,bs){
-  const eye=(a,b)=>{const A=lm[a],B=lm[b],cx=(A.x+B.x)/2,cy=(A.y+B.y)/2;
-    const I=[lm[468],lm[473]].sort((p,q)=>Math.hypot(p.x-cx,p.y-cy)-Math.hypot(q.x-cx,q.y-cy))[0];
-    const w=Math.hypot(B.x-A.x,B.y-A.y)||1e-6,ux=(B.x-A.x)/w,uy=(B.y-A.y)/w,dx=I.x-cx,dy=I.y-cy;return[(dx*ux+dy*uy)/w,(-dx*uy+dy*ux)/w]};
-  const r=eye(33,133),l=eye(362,263),s=n=>bs[n]||0,A=lm[33],B=lm[263],N=lm[1],ed=Math.hypot(B.x-A.x,B.y-A.y)||1e-6;
-  return{v:[r[0],r[1],l[0],l[1],(s('eyeLookOutRight')+s('eyeLookInLeft')-s('eyeLookInRight')-s('eyeLookOutLeft'))/2,
-    (s('eyeLookDownLeft')+s('eyeLookDownRight')-s('eyeLookUpLeft')-s('eyeLookUpRight'))/2,(N.x-(A.x+B.x)/2)/ed,(N.y-(A.y+B.y)/2)/ed],
-    blink:(s('eyeBlinkLeft')+s('eyeBlinkRight'))/2,dist:ed}}
+
+/* Merkmale: je Auge Iris (Mittel aus 5 Iris-Punkten) im Augen-Koordinatensystem + Lidöffnung,
+   Blick-Blendshapes, echte 3D-Kopfhaltung (Drehung + Position) aus der Gesichts-Matrix */
+function feats(lm,bs,mat){
+  const avg=ids=>{let x=0,y=0;ids.forEach(i=>{x+=lm[i].x;y+=lm[i].y});return{x:x/ids.length,y:y/ids.length}};
+  const irisA=avg([468,469,470,471,472]),irisB=avg([473,474,475,476,477]);
+  const eye=(a,b,t,u)=>{const A=lm[a],B=lm[b],cx=(A.x+B.x)/2,cy=(A.y+B.y)/2;
+    const I=Math.hypot(irisA.x-cx,irisA.y-cy)<Math.hypot(irisB.x-cx,irisB.y-cy)?irisA:irisB;
+    const w=Math.hypot(B.x-A.x,B.y-A.y)||1e-6,ux=(B.x-A.x)/w,uy=(B.y-A.y)/w,dx=I.x-cx,dy=I.y-cy;
+    const open=Math.hypot(lm[t].x-lm[u].x,lm[t].y-lm[u].y)/w;
+    return[(dx*ux+dy*uy)/w,(-dx*uy+dy*ux)/w,open]};
+  const r=eye(33,133,159,145),l=eye(362,263,386,374),s=n=>bs[n]||0;
+  let yaw,pitch,roll,tx,ty,tz;
+  if(mat&&mat.data&&mat.data.length>=16){const d=mat.data;yaw=Math.asin(Math.max(-1,Math.min(1,-d[2])));pitch=Math.atan2(d[6],d[10]);roll=Math.atan2(d[1],d[0]);tx=d[12]/10;ty=d[13]/10;tz=d[14]/10}
+  else{const A=lm[33],B=lm[263],N=lm[1],ed=Math.hypot(B.x-A.x,B.y-A.y)||1e-6;yaw=(N.x-(A.x+B.x)/2)/ed;pitch=(N.y-(A.y+B.y)/2)/ed;roll=Math.atan2(B.y-A.y,B.x-A.x);tx=(A.x+B.x)/2;ty=(A.y+B.y)/2;tz=-1/ed/10}
+  const hx=(r[0]+l[0])/2,vy=(r[1]+l[1])/2,op=(r[2]+l[2])/2;
+  return{v:[r[0],r[1],r[2],l[0],l[1],l[2],
+    (s('eyeLookOutRight')+s('eyeLookInLeft')-s('eyeLookInRight')-s('eyeLookOutLeft'))/2,
+    (s('eyeLookDownLeft')+s('eyeLookDownRight')-s('eyeLookUpLeft')-s('eyeLookUpRight'))/2,
+    yaw,pitch,roll,tx,ty,tz,hx*hx,vy*vy,hx*vy,op*op,hx*yaw,vy*pitch],
+    blink:(s('eyeBlinkLeft')+s('eyeBlinkRight'))/2,
+    dist:Math.hypot(lm[33].x-lm[263].x,lm[33].y-lm[263].y),cx:(lm[33].x+lm[263].x)/2,cy:(lm[33].y+lm[263].y)/2,roll}}
+
+/* Glättung: Median der letzten Werte, danach One-Euro-Filter */
 function OE(minC,beta){let x=null,dx=0,t=0;const al=(c,dt)=>1/(1+1/(2*Math.PI*c*dt));
   return(v,now)=>{if(x===null){x=v;t=now;return v}const dt=Math.max((now-t)/1000,1e-3);t=now;const d=(v-x)/dt;dx+=al(1,dt)*(d-dx);x+=al(minC+beta*Math.abs(dx),dt)*(v-x);return x}}
-const STAB={niedrig:[1.6,.8],mittel:[.9,.6],hoch:[.4,.3]};
-let fx,fy;const resetF=()=>{const[a,b]=STAB[S.stab]||STAB.mittel;fx=OE(a,b);fy=OE(a,b)};resetF();
+const STAB={niedrig:[1.4,.7,3],mittel:[.8,.5,5],hoch:[.35,.3,9]};
+let fx,fy,medX=[],medY=[];
+const resetF=()=>{const[a,b]=STAB[S.stab]||STAB.mittel;fx=OE(a,b);fy=OE(a,b);medX=[];medY=[]};resetF();
+const med=a=>{const c=[...a].sort((p,q)=>p-q);return c[c.length>>1]};
+function smooth(x,y,now){const n=(STAB[S.stab]||STAB.mittel)[2];medX.push(x);medY.push(y);if(medX.length>n){medX.shift();medY.shift()}return[fx(med(medX),now),fy(med(medY),now)]}
+
+/* Gewichtete Ridge-Regression: Merkmale → Bildschirmposition */
 function solve(A,b){const n=b.length;A=A.map((r,i)=>[...r,b[i]]);
   for(let i=0;i<n;i++){let m=i;for(let k=i+1;k<n;k++)if(Math.abs(A[k][i])>Math.abs(A[m][i]))m=k;[A[i],A[m]]=[A[m],A[i]];
     const p=A[i][i]||1e-9;for(let k=i+1;k<n;k++){const f=A[k][i]/p;for(let j=i;j<=n;j++)A[k][j]-=f*A[i][j]}}
   const x=Array(n).fill(0);for(let i=n-1;i>=0;i--){let s=A[i][n];for(let j=i+1;j<n;j++)s-=A[i][j]*x[j];x[i]=s/(A[i][i]||1e-9)}return x}
-function fit(X,Y,lamF){const d=X[0].length,mu=[],sg=[];for(let j=0;j<d;j++){const c=X.map(r=>r[j]);mu[j]=mean(c);sg[j]=sd(c)||1}
-  const Z=X.map(r=>[1,...r.map((v,j)=>(v-mu[j])/sg[j])]),p=d+1,lam=lamF*X.length;
-  const A=Array.from({length:p},(_,i)=>Array.from({length:p},(_,j)=>Z.reduce((s,z)=>s+z[i]*z[j],0)+(i===j&&i>0?lam:0)));
-  const W=[0,1].map(o=>solve(A,Array.from({length:p},(_,i)=>Z.reduce((s,z,n)=>s+z[i]*Y[n][o],0))));return{mu,sg,W,off:[0,0]}}
-function predict(m,v){const z=[1,...v.map((x,j)=>(x-m.mu[j])/m.sg[j])];return[0,1].map(o=>z.reduce((s,q,i)=>s+q*m.W[o][i],0)+m.off[o])}
-function robust(arr){const med=arr[0].map((_,j)=>{const c=arr.map(a=>a[j]).sort((a,b)=>a-b);return c[c.length>>1]});const sc=arr[0].map((_,j)=>sd(arr.map(a=>a[j]))||1);
-  return arr.map(a=>[a,a.reduce((s,v,j)=>s+((v-med[j])/sc[j])**2,0)]).sort((a,b)=>a[1]-b[1]).slice(0,Math.max(8,Math.round(arr.length*.75))).map(x=>x[0])}
+function fit(rows,lamF){ // rows: [v, [x,y], w]
+  const d=rows[0][0].length,W0=rows.reduce((s,r)=>s+r[2],0),mu=[],sg=[];
+  for(let j=0;j<d;j++){mu[j]=rows.reduce((s,r)=>s+r[2]*r[0][j],0)/W0;sg[j]=Math.sqrt(rows.reduce((s,r)=>s+r[2]*(r[0][j]-mu[j])**2,0)/W0)||1}
+  const p=d+1,A=Array.from({length:p},()=>Array(p).fill(0)),B=[Array(p).fill(0),Array(p).fill(0)];
+  for(const[v,t,w]of rows){const z=[1,...v.map((x,j)=>(x-mu[j])/sg[j])];
+    for(let i=0;i<p;i++){const wi=w*z[i];for(let j=i;j<p;j++)A[i][j]+=wi*z[j];B[0][i]+=wi*t[0];B[1][i]+=wi*t[1]}}
+  for(let i=0;i<p;i++)for(let j=0;j<i;j++)A[i][j]=A[j][i];
+  const lam=lamF*W0;for(let i=1;i<p;i++)A[i][i]+=lam;
+  return{mu,sg,W:[solve(A,B[0]),solve(A,B[1])]}}
+function predict(m,v){const z=[1,...v.map((x,j)=>(x-m.mu[j])/m.sg[j])];return[0,1].map(o=>z.reduce((s,q,i)=>s+q*m.W[o][i],0))}
+function robust(arr){if(arr.length<4)return arr;const md=arr[0].map((_,j)=>med(arr.map(a=>a[j])));const sc=arr[0].map((_,j)=>sd(arr.map(a=>a[j]))||1);
+  return arr.map(a=>[a,a.reduce((s,v,j)=>s+((v-md[j])/sc[j])**2,0)]).sort((a,b)=>a[1]-b[1]).slice(0,Math.max(4,Math.round(arr.length*.75))).map(x=>x[0])}
 
-let calBuf=null,calibrating=false,testing=false,lastF=0,lostT=0,lastTs=0,lastDist=0;
+/* Kalibrierdaten: Basis (Kalibrierung) + Lernen aus jeder Auswahl */
+const rnd=v=>v.map(x=>Math.round(x*1e4)/1e4);
+let calData=load('tk_cal2',null),adapt=load('tk_adapt',[]),model=null,prevData=null,newData=null,newModel=null;
+const NF=20;
+if(calData&&(!calData.length||calData[0][0].length!==NF)){calData=null;adapt=[]}
+function rebuild(){if(!calData||!calData.length){model=null;return}
+  const rows=calData.concat(adapt.map((a,i)=>[a[0],a[1],3*(0.5+0.5*(i+1)/adapt.length)]));model=fit(rows,.01)}
+rebuild();
+let hist=[];// letzte Merkmale mit Zeit, für das Lernen aus Auswahlen
+function adaptAt(el){
+  if(!camOn||!model||!el||!el.getBoundingClientRect)return;
+  const r=el.getBoundingClientRect();if(!r.width)return;
+  const now=performance.now(),win=hist.filter(h=>h.t>now-900&&h.t<now-100).map(h=>h.v);if(win.length<6)return;
+  const vs=robust(win),vm=vs[0].map((_,j)=>mean(vs.map(v=>v[j]))),p=predict(model,vm);
+  // Ziel: Punkt im inneren Bereich der Taste, der der Vorhersage am nächsten liegt
+  const ix=r.width*.3,iy=r.height*.3,tx=Math.min(r.right-ix,Math.max(r.left+ix,p[0]*innerWidth))/innerWidth,ty=Math.min(r.bottom-iy,Math.max(r.top+iy,p[1]*innerHeight))/innerHeight;
+  if(Math.hypot(tx-p[0],ty-p[1])>.25)return; // offensichtlich falsch → nicht lernen
+  adapt.push([rnd(vm),[tx,ty]]);if(adapt.length>80)adapt.shift();
+  clearTimeout(adaptAt.t);adaptAt.t=setTimeout(()=>{rebuild();store('tk_adapt',adapt)},50)}
+
+let calBuf=null,calibrating=false,testing=false,lastF=0,lostT=0,lastTs=0,lastFace=null;
+const gEl=$('gaze');
 function loop(){
   requestAnimationFrame(loop);if(!lmk||vid.readyState<2)return;
-  const now=performance.now();if(now-lastTs<30)return;lastTs=now;
+  const now=performance.now();if(now-lastTs<28)return;lastTs=now;
   let res;try{res=lmk.detectForVideo(vid,now)}catch(e){return}
   const lm=res.faceLandmarks&&res.faceLandmarks[0],dt=lastF?Math.min((now-lastF)/1000,.2):0;lastF=now;
-  if(!lm){if(!lostT)lostT=now;if(now-lostT>600){$('eyeoff').style.display='block';$('gaze').style.display='none';if(cur&&!calibrating)leave()}return}
+  if(!lm){lastFace=null;if(!lostT)lostT=now;if(now-lostT>600){$('eyeoff').style.display='block';gEl.style.display='none';if(cur&&!calibrating)leave()}return}
   lostT=0;$('eyeoff').style.display='none';
   const bs={};((res.faceBlendshapes&&res.faceBlendshapes[0]&&res.faceBlendshapes[0].categories)||[]).forEach(c=>bs[c.categoryName]=c.score);
-  const f=feats(lm,bs);lastDist=f.dist;
-  if(screen==='cal'){const pct=Math.min(1,Math.max(0,(f.dist-.06)/(.26-.06)));$('dist').querySelector('i').style.top=(100-pct*100)+'%'}
-  if(calibrating){if(calBuf&&f.blink<.35)calBuf.push(f.v);return}
-  if(S.input!=='camera'){$('gaze').style.display='none';return}
+  const f=feats(lm,bs,res.facialTransformationMatrixes&&res.facialTransformationMatrixes[0]);lastFace=f;
+  if(screen==='cal')setupCheck(f);
+  if(calibrating){if(calBuf&&f.blink<.35)calBuf.push({t:now,v:f.v});return}
+  if(f.blink<.35){hist.push({t:now,v:f.v});while(hist.length&&hist[0].t<now-1500)hist.shift()}
+  if(S.input!=='camera'){gEl.style.display='none';return}
   const m=testing&&newModel?newModel:model;
   if(!m||f.blink>.35)return;
-  const p=predict(m,f.v),x=fx(Math.min(1.1,Math.max(-.1,p[0])),now)*innerWidth,y=fy(Math.min(1.1,Math.max(-.1,p[1])),now)*innerHeight;
-  const g=$('gaze');if(S.cursor==='none'){g.style.display='none'}else{g.className=S.cursor;g.style.display='block';g.style.left=x+'px';g.style.top=y+'px'}
+  const p=predict(m,f.v),[sx,sy]=smooth(Math.min(1.1,Math.max(-.1,p[0])),Math.min(1.1,Math.max(-.1,p[1])),now),x=sx*innerWidth,y=sy*innerHeight;
+  if(S.cursor==='none'&&!testing){gEl.style.display='none'}else{gEl.className=S.cursor==='none'?'c1':S.cursor;gEl.style.display='block';gEl.style.left=x+'px';gEl.style.top=y+'px'}
   if(!testing)gazeAt(x,y,dt);
 }
 
+/* ---------- Einrichtungs-Check (Abstand, Licht, Position) ---------- */
+const lumC=document.createElement('canvas');lumC.width=32;lumC.height=24;const lumX=lumC.getContext('2d',{willReadFrequently:true});let lumT=0,lum=128;
+function setupCheck(f){
+  const pct=Math.min(1,Math.max(0,(f.dist-.06)/(.26-.06)));$('dist').querySelector('i').style.top=(100-pct*100)+'%';
+  const now=performance.now();if(now-lumT>1000){lumT=now;try{lumX.drawImage(vid,0,0,32,24);const d=lumX.getImageData(8,4,16,16).data;let L=0;for(let i=0;i<d.length;i+=4)L+=d[i]+d[i+1]+d[i+2];lum=L/(d.length/4)/3}catch(e){}}
+  const tips=[];if(f.dist<.10)tips.push('näher an das iPad');else if(f.dist>.22)tips.push('etwas weiter weg');
+  if(Math.abs(f.cx-.5)>.15||Math.abs(f.cy-.5)>.2)tips.push('Gesicht mittiger vor die Kamera');
+  if(Math.abs(f.roll)>.2)tips.push('Kopf gerader halten');
+  if(lum<60)tips.push('mehr Licht von vorne');else if(lum>215)tips.push('weniger Gegenlicht');
+  $('distnote').textContent=tips.length?'Bitte: '+tips.join(' · '):'✓ Abstand, Licht und Position sind gut';
+  $('distnote').style.color=tips.length?'var(--warn)':'var(--ok)'}
+
 /* ---------- Kalibrierung ---------- */
-async function collect(x,y,n){const d=$('cdot');d.style.left=x*100+'%';d.style.top=y*100+'%';await wait(1000);calBuf=[];const t0=performance.now();
-  while(calBuf.length<n&&performance.now()-t0<9000)await wait(80);const b=calBuf;calBuf=null;return b}
 const PTS={9:[[.5,.5],[.1,.1],[.5,.1],[.9,.1],[.9,.5],[.9,.9],[.5,.9],[.1,.9],[.1,.5]],5:[[.5,.5],[.1,.1],[.9,.1],[.9,.9],[.1,.9]]};
+const dot=$('cdot');
+async function fixate(x,y,rows,per){dot.style.transition='left .45s,top .45s';dot.style.left=x*100+'%';dot.style.top=y*100+'%';await wait(1100);
+  calBuf=[];const t0=performance.now();while(calBuf.length<30&&performance.now()-t0<8000)await wait(60);
+  let b=calBuf.map(s=>s.v);calBuf=null;if(b.length<10)return false;b=robust(b);b.forEach(v=>rows.push([rnd(v),[x,y],2]));per.push([x,y,b]);return true}
+async function pursuit(rows){ // Punkt gleitet in Schlangenlinien über den Bildschirm; Blick folgt
+  $('cmsg').textContent='Jetzt dem Punkt mit den Augen folgen';dot.style.transition='none';
+  const path=[[.1,.1],[.9,.1],[.9,.5],[.1,.5],[.1,.9],[.9,.9]],seg=[];let L=0;
+  for(let i=1;i<path.length;i++){const d=Math.hypot(path[i][0]-path[i-1][0],path[i][1]-path[i-1][1]);seg.push([path[i-1],path[i],L,d]);L+=d}
+  const speed=.22,dur=L/speed*1000,lag=180,trace=[];
+  dot.style.left='10%';dot.style.top='10%';await wait(900);
+  calBuf=[];const t0=performance.now();
+  await new Promise(res=>{const step=()=>{const t=performance.now()-t0;if(t>dur){res();return}
+    const s=t/dur*L,g=seg.find(q=>s<=q[2]+q[3])||seg[seg.length-1],u=Math.min(1,(s-g[2])/g[3]),x=g[0][0]+(g[1][0]-g[0][0])*u,y=g[0][1]+(g[1][1]-g[0][1])*u;
+    dot.style.left=x*100+'%';dot.style.top=y*100+'%';trace.push([performance.now(),x,y]);requestAnimationFrame(step)};step()});
+  const b=calBuf;calBuf=null;
+  b.forEach(s=>{const tt=s.t-lag;let k=trace.findIndex(q=>q[0]>=tt);if(k<1||s.t-t0<700)return;rows.push([rnd(s.v),[trace[k][1],trace[k][2]],1])})}
 let calPer=null;
 async function runCal(n,auto){
   if(!camOn){toast('Augensteuerung ist aus (Modus „Tippen“)');return}
-  if(calibrating)return;if(n===1&&!model)n=9;
+  if(calibrating)return;if(n===1&&!calData)n=9;
   calibrating=true;leave();clearFocus();$('calov').classList.add('on');$('cmsg').textContent='Bitte auf den Punkt schauen';speak('Bitte auf den Punkt schauen.');
   try{
-    if(n===1){const b=await collect(.5,.5,30);if(b.length<8)throw 0;const m=JSON.parse(JSON.stringify(model));m.off=[0,0];const p=robust(b).map(v=>predict(m,v));
-      m.off=[.5-mean(p.map(q=>q[0])),.5-mean(p.map(q=>q[1]))];newModel=m;calPer=[[.5,.5,robust(b)]]}
-    else{const X=[],Y=[],per=[];for(const[x,y]of PTS[n]){let b=await collect(x,y,30);if(b.length<10)b=await collect(x,y,30);if(b.length<10)throw 0;b=robust(b);per.push([x,y,b]);b.forEach(v=>{X.push(v);Y.push([x,y])})}
-      newModel=fit(X,Y,n===9?.02:.08);calPer=per}
+    const rows=[],per=[];
+    if(n===1){if(!await fixate(.5,.5,rows,per))throw 0;newData=calData.slice();
+      // Kurz-Nachjustieren: neue Mitte-Proben stark gewichtet in die Lern-Daten
+      rows.forEach(r=>adapt.push([r[0],r[1]]));while(adapt.length>80)adapt.shift();store('tk_adapt',adapt)}
+    else{for(const[x,y]of PTS[n===99?9:n]){if(!await fixate(x,y,rows,per)&&!await fixate(x,y,rows,per))throw 0}
+      if(n===99)await pursuit(rows);newData=rows}
+    const rowsAll=newData.concat(n===1?adapt.map(a=>[a[0],a[1],3]):[]);newModel=fit(rowsAll,.01);calPer=per;
     $('calov').classList.remove('on');calibrating=false;
     if(auto){calAccept(true);return}
-    if(!model){model=newModel;store('tk_model',model);resetF()} // erste Kalibrierung sofort aktiv, damit der Blick die Knöpfe bedienen kann
+    if(!calData){calData=newData;adapt=[];store('tk_cal2',calData);store('tk_adapt',adapt);rebuild();resetF()}
     showCalResult();
-  }catch(e){$('calov').classList.remove('on');calibrating=false;toast('Gesicht nicht erkannt – Licht und Abstand prüfen');}
+  }catch(e){$('calov').classList.remove('on');calibrating=false;calBuf=null;toast('Gesicht nicht erkannt – Licht und Abstand prüfen')}
 }
 function showCalButtons(){$('calbtns').style.display='grid';$('calres').style.display='none';refreshTargets()}
 function showCalResult(){
@@ -490,15 +580,15 @@ function showCalResult(){
   const s=$('calsvg'),W=s.clientWidth||600,H=s.clientHeight||400;let h='',errs=[];
   calPer.forEach(([x,y,b])=>{const p=b.map(v=>predict(newModel,v)),px=mean(p.map(q=>q[0])),py=mean(p.map(q=>q[1]));errs.push(Math.hypot(px-x,py-y));
     h+=`<circle cx="${x*W}" cy="${y*H}" r="12" fill="none" stroke="currentColor" stroke-width="3"/><line x1="${x*W}" y1="${y*H}" x2="${px*W}" y2="${py*H}" stroke="#c2410c" stroke-width="3"/><circle cx="${px*W}" cy="${py*H}" r="6" fill="#c2410c"/>`});
-  const e=mean(errs);h+=`<text x="16" y="34" font-size="22" font-weight="700" fill="currentColor">Abweichung: ${Math.round(e*100)} % ${e<.07?'– sehr gut':e<.12?'– gut':'– ungenau, bitte wiederholen'}</text>`;
+  const e=mean(errs);h+=`<text x="16" y="34" font-size="22" font-weight="700" fill="currentColor">Abweichung: ${Math.round(e*100)} % ${e<.05?'– sehr gut':e<.1?'– gut':'– ungenau, bitte Einrichtung prüfen und wiederholen'}</text>`;
   s.innerHTML=h;s.style.color='var(--ink)';refreshTargets()}
-function calAccept(quiet){if(!newModel)return;if(model!==newModel)prevModel=model;model=newModel;newModel=null;store('tk_model',model);resetF();toast(quiet?'Augensteuerung nachjustiert':'Neue Kalibrierung übernommen');go('menu')}
-function calRevert(){newModel=null;if(prevModel){model=prevModel;store('tk_model',model)}toast('Vorherige Kalibrierung bleibt aktiv');showCalButtons()}
-async function calTest(){ // Testansicht: Ziele + Blickpunkt mit neuer Kalibrierung, 10 s
-  testing=true;resetF();const ov=$('calov');ov.classList.add('on');$('cdot').style.display='none';
+function calAccept(quiet){if(!newData)return;prevData=calData;calData=newData;if(!quiet)adapt=[];newData=null;newModel=null;store('tk_cal2',calData);store('tk_adapt',adapt);rebuild();resetF();toast(quiet?'Augensteuerung nachjustiert':'Neue Kalibrierung übernommen');go('menu')}
+function calRevert(){newData=null;newModel=null;if(prevData){calData=prevData;store('tk_cal2',calData);rebuild()}toast('Vorherige Kalibrierung bleibt aktiv');showCalButtons()}
+async function calTest(){
+  testing=true;resetF();const ov=$('calov');ov.classList.add('on');dot.style.display='none';
   ov.querySelectorAll('.tgt').forEach(t=>t.remove());PTS[9].forEach(([x,y])=>{const t=document.createElement('div');t.className='tgt';t.style.left=x*100+'%';t.style.top=y*100+'%';ov.appendChild(t)});
-  $('cmsg').textContent='Test: Ziele ansehen – der Blickpunkt sollte darauf liegen';const g=$('gaze');const prev=S.cursor;if(prev==='none')S.cursor='c1';
-  await wait(10000);S.cursor=prev;testing=false;ov.classList.remove('on');$('cdot').style.display='';ov.querySelectorAll('.tgt').forEach(t=>t.remove());resetF();showCalResult()}
+  $('cmsg').textContent='Test: Ziele ansehen – der Blickpunkt sollte darauf liegen';
+  await wait(10000);testing=false;ov.classList.remove('on');dot.style.display='';ov.querySelectorAll('.tgt').forEach(t=>t.remove());resetF();showCalResult()}
 
 /* ================= Einstellungen ================= */
 function renderSet(){
@@ -510,7 +600,7 @@ function renderSet(){
   <fieldset><legend>Auswahl-Methode</legend>${rad('method',[['comfort','Komfort-Methode: Taste ansehen = auswählen, dann „AUSLÖSEN“ ansehen = bestätigen (weniger Fehler)'],['power','Poweruser-Methode: Taste ansehen = sofort ausführen (schneller)']])}</fieldset>
   <fieldset><legend>Verweilzeit</legend>${rng('dwellUi','Augensteuerung (Menüs, Sätze)',.6,4,.1)}${rng('dwellKey','Tastatur',.4,3,.1)}
     <p class="note">Poweruser: Auf einer Buchstabentaste kurz verweilen = Buchstabe (beim Wegschauen), länger verweilen = Wortvorschlag aus der Taste.</p></fieldset>
-  <fieldset><legend>Tastatur</legend>${rad('layout',[['qwertz','QWERTZ'],['abc','Alphabetisch (ABC)']])}
+  <fieldset><legend>Tastatur</legend>${rad('layout',[['gross','Große Tasten in 2 Schritten (empfohlen für Kamera-Augensteuerung)'],['qwertz','QWERTZ'],['abc','Alphabetisch (ABC)']])}
     <label><input type="checkbox" data-c="preview"${S.preview?' checked':''}> Wortvorschau in den Tasten</label>
     <label><input type="checkbox" data-c="speakWords"${S.speakWords?' checked':''}> Jedes Wort sofort sprechen</label></fieldset>
   <fieldset><legend>Blickpunkt</legend>${rad('cursor',[['c1','Kreis'],['c2','Punkt'],['none','Kein Cursor']])}
@@ -542,7 +632,7 @@ $('go').addEventListener('click',async()=>{
     b.disabled=false;b.textContent='Mit Augensteuerung starten';return}
   try{lmk=await loadLib()}catch(e){err.textContent='Gesichtserkennung konnte nicht geladen werden – Internetverbindung prüfen.';b.disabled=false;b.textContent='Mit Augensteuerung starten';return}
   S.input='camera';saveS();camOn=true;$('start').classList.remove('on');applyMode();go('menu');requestAnimationFrame(loop);
-  if(!model){await wait(500);await runCal(9)}else{await wait(500);runCal(1,true)}
+  if(!calData){await wait(500);await runCal(99)}else{await wait(500);runCal(1,true)}
 });
 $('start').classList.add('on');
 if(location.hash==='#test')window.__t={gazeAt,setS:(k,v)=>{S[k]=v;applyMode()},cam:v=>{camOn=v;applyMode()},text:()=>text,refreshTargets};
